@@ -31,4 +31,4 @@ O workflow **Validate** roda tudo isso automaticamente.
 ## Releases
 1. Atualize versão e CHANGELOG.
 2. Crie a tag `vX.Y.Z`. O workflow **Release** empacota `devsecapp.plugin` e anexa à release.
-3. O workflow **Evals** roda o benchmark; publique os números no README.
+3. Rode o benchmark localmente com `/devsec-eval` no Claude Code (não há workflow nem chave de API) e publique os números no README.

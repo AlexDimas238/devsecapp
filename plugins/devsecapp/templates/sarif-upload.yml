@@ -1,0 +1,23 @@
+name: DevSecApp SARIF upload
+
+on:
+  push:
+    paths:
+      - ".devsecapp/results.sarif"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: .devsecapp/results.sarif
+          category: devsecapp

@@ -12,7 +12,7 @@
 **Não abra uma issue pública.** Use o reporte privado do GitHub: aba **Security → Report a vulnerability** deste repositório.
 
 Inclua:
-- versão do plugin e onde ele roda (Claude Code, Claude.ai, app, CI);
+- versão do plugin e onde ele roda (Claude Code, Claude.ai, app);
 - o componente afetado (agente, skill, hook `secret-guard`, script `devsec_report.py`, workflow);
 - passos para reproduzir e o impacto esperado.
 
@@ -20,7 +20,7 @@ Exemplos do que nos interessa:
 - prompt injection que faça um agente ignorar as regras de escopo (atacar alvo não autorizado, editar arquivos sem pedido, vazar segredos);
 - o hook de segredos exibindo um segredo sem máscara ou executando conteúdo do arquivo;
 - o script de relatório executando ou interpretando conteúdo dos achados;
-- falhas nos workflows de exemplo (ex.: segredo exposto a PR de fork).
+- falhas nos workflows do repositório.
 
 ## Prazos
 - Confirmação de recebimento: até 5 dias úteis.

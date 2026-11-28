@@ -100,7 +100,7 @@ In chat, keep it tight:
 - `Nota geral: <grade> (antes: <previous>)` · new / known / fixed counts;
 - the top findings table (≤ 10 rows);
 - where the full report, SARIF and threat model were saved;
-- one next step: `/devsec-fix` for the top confirmed findings, or `/devsec-ci` if CI is not set up yet.
+- one next step: `/devsec-fix` for the top confirmed findings, or `/devsec-ci` to add the pre-commit secret scan and upload the SARIF to GitHub code scanning (local, no API key).
 
 If the user wants the report as a shareable document, offer it in one line. With `--pr`, post `$RUN/report.md` (truncate to the summary + table if over 60k chars) using `gh pr comment <n> --body-file`. With `--fix`, invoke `/devsec-fix` on findings with verdict `confirmed`, highest severity first.
 

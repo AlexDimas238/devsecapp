@@ -16,7 +16,7 @@ Stack principal: **HTML, CSS, JavaScript, TypeScript, Node.js, Next.js, React, S
 - **Validador cego** com nota de confiança de 0 a 100. Só entra no relatório o que passar do limite (padrão 80).
 - **Correção comprovada** (`/devsec-fix`): teste de regressão vermelho → correção → verde, mais o reescaneamento.
 - **Memória do projeto** (`.devsecapp/`): linha de base, riscos aceitos, histórico de notas, mostrando o que é novo e o que foi corrigido.
-- **SARIF + GitHub Action** (`/devsec-ci`): achados na aba Security, comentário no PR e bloqueio opcional para falhas novas.
+- **SARIF + pre-commit** (`/devsec-ci`): o relatório gera SARIF (enviável à aba Security do GitHub) e o pre-commit bloqueia segredos; sem chave de API e sem cobrança.
 - **Hook de segredos**: verifica cada arquivo que o Claude escreve ou edita e avisa na hora se houver chave vazada.
 - **Modelo certo por agente**: Opus para segurança e validação, Sonnet para o resto.
 - **Benchmark próprio** (`/devsec-eval`): mede precisão e recall em código com falhas conhecidas.
@@ -41,7 +41,7 @@ Stack principal: **HTML, CSS, JavaScript, TypeScript, Node.js, Next.js, React, S
 |-------|-----------|
 | `/devsec-audit` | Auditoria completa: modelo de ameaças → 7 especialistas em paralelo → validação cega → linha de base → nota → relatório + SARIF. Opções: `--diff`, `--quick`, `--threshold N`, `--no-validate`, `--no-freshness`, `--pr`, `--fix`. |
 | `/devsec-fix` | Corrige achados com prova: teste vermelho → correção mínima → teste verde + suíte inteira + reescaneamento. Trabalha numa branch e não faz commit. |
-| `/devsec-ci` | Instala no GitHub: workflow por PR, SARIF na aba Security, comentário no PR, bloqueio de falhas novas e pre-commit de segredos. |
+| `/devsec-ci` | Instala o pre-commit de segredos e explica o SARIF e o envio opcional à aba Security do GitHub. Roda local, sem chave de API, sem Claude em CI e sem cobrança. |
 | `/devsec-freshness` | Verifica versões novas de normas, ferramentas e frameworks do projeto, mostra idade e frequência de lançamentos e pede aprovação antes de adotar. Nunca atualiza sozinho. |
 | `/devsec-eval` | Mede a precisão e o recall do próprio plugin no benchmark incluído, no OWASP Juice Shop e no NodeGoat. |
 
@@ -105,7 +105,7 @@ Depois de cada escrita ou edição do Claude, o hook procura chaves de AWS, GitH
 Os agentes usam o que estiver instalado e dizem o que faltou: `semgrep`, `gitleaks`, `trufflehog`, `osv-scanner`, `trivy`, `syft`, `hadolint`, `checkov`, `codeql`, `@axe-core/playwright`, `jscpd`. O relatório usa `python3` (3.8+, só biblioteca padrão).
 
 ## Scorecard
-Ainda sem execuções registradas. Rode `/devsec-eval` e os números de precisão, recall e F1 aparecem aqui e em `evals/results.json`.
+Ainda sem execuções registradas. Rode `/devsec-eval` localmente no Claude Code (sem CI e sem API paga) e os números de precisão, recall e F1 aparecem aqui e em `evals/results.json`.
 
 | Versão | Benchmark | Execuções | Precisão | Recall | F1 | Falsos positivos em arquivos limpos |
 |---|---|---|---|---|---|---|
@@ -119,7 +119,7 @@ Claude Code:
 ```
 /plugin install devsecapp --marketplace AlexDimas238/devsecapp
 ```
-Claude.ai / app: aceite o arquivo `devsecapp.plugin` no chat (botão de instalar). Agentes, skills e o hook ficam disponíveis em qualquer projeto. Para CI, rode `/devsec-ci`.
+Claude.ai / app: aceite o arquivo `devsecapp.plugin` no chat (botão de instalar). Agentes, skills e o hook ficam disponíveis em qualquer projeto.
 
 ---
-Versão 0.3.2 · Licença MIT · [CHANGELOG](CHANGELOG.md)
+Versão 0.3.3 · Licença MIT · [CHANGELOG](CHANGELOG.md)

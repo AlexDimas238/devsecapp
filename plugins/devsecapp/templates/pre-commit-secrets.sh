@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # DevSecApp pre-commit secret scan. Install with Husky (.husky/pre-commit) or pre-commit (local hook).
 # Uses gitleaks when installed; otherwise runs DevSecApp's secret-guard on each staged file.
-# /devsec-ci copies secret-guard.sh to .devsecapp/secret-guard.sh next to this script's caller.
+# Copy secret-guard.sh to .devsecapp/secret-guard.sh next to this script's caller.
 set -u
 root="$(git rev-parse --show-toplevel)"
 
