@@ -19,7 +19,7 @@ Stack principal: **HTML, CSS, JavaScript, TypeScript, Node.js, Next.js, React, S
 - **SARIF + pre-commit** (`/devsec-ci`): o relatório gera SARIF (enviável à aba Security do GitHub) e o pre-commit bloqueia segredos; sem chave de API e sem cobrança.
 - **Hook de segredos**: verifica cada arquivo que o Claude escreve ou edita e avisa na hora se houver chave vazada.
 - **Modelo certo por agente**: Opus para segurança e validação, Sonnet para o resto.
-- **Benchmark próprio** (`/devsec-eval`): mede precisão e recall em código com falhas conhecidas.
+- **Benchmark próprio** (`/devsec-eval`, manual, pede confirmação): mede precisão e recall em código com falhas conhecidas.
 
 ## Agentes
 
@@ -43,7 +43,7 @@ Stack principal: **HTML, CSS, JavaScript, TypeScript, Node.js, Next.js, React, S
 | `/devsec-fix` | Corrige achados com prova: teste vermelho → correção mínima → teste verde + suíte inteira + reescaneamento. Trabalha numa branch e não faz commit. |
 | `/devsec-ci` | Instala o pre-commit de segredos e explica o SARIF e o envio opcional à aba Security do GitHub. Roda local, sem chave de API, sem Claude em CI e sem cobrança. |
 | `/devsec-freshness` | Verifica versões novas de normas, ferramentas e frameworks do projeto, mostra idade e frequência de lançamentos e pede aprovação antes de adotar. Nunca atualiza sozinho. |
-| `/devsec-eval` | Mede a precisão e o recall do próprio plugin no benchmark incluído, no OWASP Juice Shop e no NodeGoat. |
+| `/devsec-eval` | Manual, pede confirmação (gasta muitos tokens). Mede a precisão e o recall do próprio plugin no benchmark incluído, no OWASP Juice Shop e no NodeGoat. |
 
 ## Como usar
 
@@ -122,4 +122,4 @@ Claude Code:
 Claude.ai / app: aceite o arquivo `devsecapp.plugin` no chat (botão de instalar). Agentes, skills e o hook ficam disponíveis em qualquer projeto.
 
 ---
-Versão 0.3.3 · Licença MIT · [CHANGELOG](CHANGELOG.md)
+Versão 0.3.4 · Licença MIT · [CHANGELOG](CHANGELOG.md)

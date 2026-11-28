@@ -36,7 +36,7 @@ ou, no Claude Code 2.1.275 ou mais recente:
 | `/devsec-fix` | Corrige os achados críticos e altos com prova vermelho → verde |
 | `/devsec-ci` | Instala o pre-commit de segredos e explica o SARIF e o envio opcional à aba Security do GitHub (sem API paga, sem Claude em CI) |
 | `/devsec-freshness` | Verifica versões novas de normas, ferramentas e frameworks e pede aprovação |
-| `/devsec-eval` | Mede a precisão e o recall do plugin |
+| `/devsec-eval` | Manual, pede confirmação (gasta muitos tokens). Mede a precisão e o recall do plugin |
 
 Documentação completa do plugin: [plugins/devsecapp/README.md](plugins/devsecapp/README.md).
 
