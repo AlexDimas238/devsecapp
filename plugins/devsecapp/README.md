@@ -122,4 +122,4 @@ Claude Code:
 Claude.ai / app: aceite o arquivo `devsecapp.plugin` no chat (botão de instalar). Agentes, skills e o hook ficam disponíveis em qualquer projeto.
 
 ---
-Versão 0.3.4 · Licença MIT · [CHANGELOG](CHANGELOG.md)
+Versão 0.3.5 · Licença MIT · [CHANGELOG](CHANGELOG.md)

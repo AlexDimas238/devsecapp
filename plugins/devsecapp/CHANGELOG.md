@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.5 — 2026-11-28
+- /devsec-eval: opção explícita 'pular' na confirmação
+
 ## 0.3.4 — 2026-11-28
 - `/devsec-eval` agora é manual (`disable-model-invocation`): o Claude não a aciona sozinho e, ao digitar, ela exige confirmação explícita antes de rodar, pois consome muitos tokens.
 

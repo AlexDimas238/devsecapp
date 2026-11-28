@@ -27,7 +27,7 @@ import os
 import re
 import sys
 
-VERSION = "0.3.4"
+VERSION = "0.3.5"
 SEVERITIES = ["critical", "high", "medium", "low", "info"]
 SEV_RANK = {s: i for i, s in enumerate(SEVERITIES)}
 PENALTY = {"critical": 25, "high": 10, "medium": 4, "low": 1, "info": 0}
