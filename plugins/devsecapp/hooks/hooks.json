@@ -1,0 +1,17 @@
+{
+  "description": "DevSecApp secret guard: scans every file Claude writes or edits for leaked credentials before they can be committed.",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/secret-guard.sh\"",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  }
+}

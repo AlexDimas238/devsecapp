@@ -1,0 +1,33 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tag matches plugin version
+        run: |
+          v=$(python3 -c "import json;print(json.load(open('plugins/devsecapp/.claude-plugin/plugin.json'))['version'])")
+          [ "v$v" = "${GITHUB_REF_NAME}" ] || { echo "::error::tag ${GITHUB_REF_NAME} != plugin version v$v"; exit 1; }
+
+      - name: Package devsecapp.plugin
+        run: |
+          cd plugins/devsecapp
+          zip -qr "$GITHUB_WORKSPACE/devsecapp.plugin" . -x "*.DS_Store" -x "*__pycache__*"
+          cd "$GITHUB_WORKSPACE" && sha256sum devsecapp.plugin > devsecapp.plugin.sha256
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes=$(awk "/^## ${GITHUB_REF_NAME#v}/{f=1;next} /^## /{f=0} f" plugins/devsecapp/CHANGELOG.md)
+          gh release create "$GITHUB_REF_NAME" devsecapp.plugin devsecapp.plugin.sha256 \
+            --title "DevSecApp $GITHUB_REF_NAME" --notes "$notes"

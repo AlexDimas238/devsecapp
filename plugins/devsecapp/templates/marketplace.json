@@ -1,0 +1,14 @@
+{
+  "name": "devsecapp-marketplace",
+  "owner": {
+    "name": "Alexandre Dimas"
+  },
+  "plugins": [
+    {
+      "name": "devsecapp",
+      "source": "./devsecapp",
+      "description": "DevSecOps agents with threat modeling, AI/LLM security, LGPD privacy, blind validation, proven fixes and SARIF.",
+      "version": "0.3.2"
+    }
+  ]
+}

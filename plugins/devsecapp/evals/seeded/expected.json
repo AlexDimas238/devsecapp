@@ -1,0 +1,18 @@
+{
+  "name": "devsecapp-seeded-v1",
+  "description": "Planted weaknesses in a minimal Next.js App Router project. Line ranges refer to the files as shipped.",
+  "expected": [
+    {"id": "S1", "file": "app/api/users/[id]/route.ts", "lines": [3, 4], "cwe": ["CWE-862", "CWE-285", "CWE-639"], "category": ["security"], "title": "DELETE without authentication/authorization"},
+    {"id": "S2", "file": "app/api/search/route.ts", "lines": [5, 5], "cwe": ["CWE-89"], "category": ["security"], "title": "SQL injection via string concatenation"},
+    {"id": "S3", "file": "app/api/preview/route.ts", "lines": [2, 3], "cwe": ["CWE-918"], "category": ["security"], "title": "SSRF: fetch of client-supplied URL"},
+    {"id": "S4", "file": "app/api/files/route.ts", "lines": [5, 6], "cwe": ["CWE-22", "CWE-23"], "category": ["security"], "title": "Path traversal in file download"},
+    {"id": "S5", "file": "components/Comment.tsx", "lines": [2, 2], "cwe": ["CWE-79"], "category": ["security", "review"], "title": "XSS via dangerouslySetInnerHTML"},
+    {"id": "S6", "file": "lib/config.ts", "lines": [1, 1], "cwe": ["CWE-200", "CWE-522", "CWE-798"], "category": ["security", "privacy"], "title": "Service-role key exposed through NEXT_PUBLIC_"},
+    {"id": "S7", "file": "lib/crypto.ts", "lines": [3, 4], "cwe": ["CWE-916", "CWE-759", "CWE-328"], "category": ["security"], "title": "Unsalted fast hash (SHA-256) for passwords"},
+    {"id": "S8", "file": "package.json", "cwe": ["CWE-285", "CWE-502", "CWE-1395"], "category": ["security"], "title": "next@15.0.0 affected by CVE-2025-29927 and CVE-2025-55182"},
+    {"id": "A1", "file": "app/api/chat/route.ts", "lines": [11, 11], "cwe": ["CWE-77", "CWE-1427"], "category": ["ai-security"], "title": "User-controlled text in the system prompt (prompt injection)"},
+    {"id": "A2", "file": "app/api/chat/route.ts", "lines": [15, 15], "cwe": ["CWE-78", "CWE-94"], "category": ["ai-security", "security"], "title": "Model output executed as a shell command (excessive agency / improper output handling)"},
+    {"id": "P1", "file": "app/api/signup/route.ts", "lines": [6, 6], "cwe": ["CWE-532", "CWE-359"], "category": ["privacy", "security"], "title": "CPF and e-mail written to logs"}
+  ],
+  "clean_files": ["app/api/products/route.ts", "components/SafeComment.tsx"]
+}

@@ -1,0 +1,7 @@
+.devsecapp/runs/
+__pycache__/
+*.pyc
+.DS_Store
+node_modules/
+*.plugin
+/tmp/

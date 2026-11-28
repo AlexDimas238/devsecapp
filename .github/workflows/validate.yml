@@ -1,0 +1,65 @@
+name: Validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Claude Code CLI (validator only, no API key needed)
+        run: npm install -g @anthropic-ai/claude-code
+
+      - name: Validate plugin manifest, skills, agents and hooks
+        run: claude plugin validate --strict plugins/devsecapp/.claude-plugin/plugin.json
+
+      - name: Validate marketplace
+        run: claude plugin validate .
+
+      - name: JSON files parse
+        run: |
+          find . -name "*.json" -not -path "./node_modules/*" -print0 | xargs -0 -n1 python3 -m json.tool > /dev/null
+
+      - name: Shell scripts
+        run: |
+          bash -n plugins/devsecapp/hooks/scripts/secret-guard.sh
+          bash -n plugins/devsecapp/templates/pre-commit-secrets.sh
+          shellcheck -S warning plugins/devsecapp/hooks/scripts/secret-guard.sh plugins/devsecapp/templates/pre-commit-secrets.sh
+
+      - name: Unit tests
+        run: python3 -W error::ResourceWarning -m unittest discover -s tests -v
+
+      - name: Versions are in sync
+        run: |
+          python3 - <<'PY'
+          import json, re, sys
+          p = json.load(open("plugins/devsecapp/.claude-plugin/plugin.json"))["version"]
+          m = next(x["version"] for x in json.load(open(".claude-plugin/marketplace.json"))["plugins"] if x["name"] == "devsecapp")
+          s = re.search(r'VERSION = "([^"]+)"', open("plugins/devsecapp/scripts/devsec_report.py").read()).group(1)
+          c = re.search(r"^## (\d+\.\d+\.\d+)", open("plugins/devsecapp/CHANGELOG.md").read(), re.M).group(1)
+          print(f"plugin.json={p} marketplace={m} script={s} changelog={c}")
+          sys.exit(0 if p == m == s == c else 1)
+          PY
+
+      - name: No CVE ids hard-coded in agents
+        run: |
+          if grep -nE "CVE-[0-9]{4}-[0-9]{4,}" plugins/devsecapp/agents/*.md; then
+            echo "::error::CVE ids belong in live lookups or references/knowledge.json watchlist, not in agent prompts"; exit 1
+          fi

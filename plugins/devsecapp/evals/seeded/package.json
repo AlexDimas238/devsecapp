@@ -1,0 +1,2 @@
+{ "name": "devsecapp-seeded-benchmark", "private": true, "version": "0.0.0",
+  "dependencies": { "next": "15.0.0", "react": "19.0.0", "@anthropic-ai/sdk": "^0.30.0", "zod": "^3.23.0" } }

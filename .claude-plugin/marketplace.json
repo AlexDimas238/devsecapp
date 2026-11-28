@@ -1,0 +1,19 @@
+{
+  "name": "devsecapp-marketplace",
+  "owner": {
+    "name": "Alexandre Dimas"
+  },
+  "metadata": {
+    "description": "DevSecApp — DevSecOps agents for web and full-stack projects."
+  },
+  "plugins": [
+    {
+      "name": "devsecapp",
+      "source": "./plugins/devsecapp",
+      "description": "Threat modeling, defensive security, AI/LLM security, LGPD privacy, code review, testing and accessibility agents; blind validation of findings; fixes proven by red-to-green tests; live CVE lookup; version checks that ask before adopting anything.",
+      "version": "0.3.2",
+      "category": "security",
+      "keywords": ["security", "devsecops", "owasp", "lgpd", "llm-security", "code-review", "testing", "sarif"]
+    }
+  ]
+}

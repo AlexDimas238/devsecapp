@@ -1,0 +1,67 @@
+# DevSecApp
+
+[![Validate](https://github.com/AlexDimas238/devsecapp/actions/workflows/validate.yml/badge.svg)](https://github.com/AlexDimas238/devsecapp/actions/workflows/validate.yml)
+[![Evals](https://github.com/AlexDimas238/devsecapp/actions/workflows/evals.yml/badge.svg)](https://github.com/AlexDimas238/devsecapp/actions/workflows/evals.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/AlexDimas238/devsecapp/badge)](https://scorecard.dev/viewer/?uri=github.com/AlexDimas238/devsecapp)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+
+Plugin de **DevSecOps** para o Claude (Claude Code, Claude.ai e app) com nove agentes especialistas: modelagem de ameaças, segurança defensiva, segurança de IA/LLM, privacidade (LGPD), code review, saúde do código, testes e UX/acessibilidade.
+
+O DevSecApp **prova o que diz**:
+- cada achado passa por um **validador cego**, que dá nota de confiança de 0 a 100;
+- cada correção vem com um **teste que falha antes e passa depois**;
+- os CVEs são consultados **ao vivo** (OSV, GitHub Advisory, CISA KEV, EPSS);
+- versões novas de normas e frameworks são mostradas com idade e frequência de lançamento, e **só são adotadas com a sua aprovação**;
+- a precisão e o recall do próprio plugin são **medidos e publicados** abaixo.
+
+## Instalação
+
+**Claude Code**
+```
+/plugin marketplace add AlexDimas238/devsecapp
+/plugin install devsecapp@devsecapp-marketplace
+```
+ou, no Claude Code 2.1.275 ou mais recente:
+```
+/plugin install devsecapp --marketplace AlexDimas238/devsecapp
+```
+
+**Claude.ai / app**: baixe `devsecapp.plugin` da [última release](https://github.com/AlexDimas238/devsecapp/releases/latest) e envie o arquivo numa conversa com o Claude; o cartão do plugin tem o botão de instalar.
+
+## Uso rápido
+
+| Comando | O que faz |
+|---|---|
+| `/devsec-audit` | Auditoria completa: versões em vigor → modelo de ameaças → especialistas em paralelo → validação cega → nota → relatório + SARIF |
+| `/devsec-audit --diff --quick` | Rotina de PR: só os arquivos alterados, foco em segurança |
+| `/devsec-fix` | Corrige os achados críticos e altos com prova vermelho → verde |
+| `/devsec-ci` | Instala no GitHub: workflow por PR, aba Security, comentário no PR |
+| `/devsec-freshness` | Verifica versões novas de normas, ferramentas e frameworks e pede aprovação |
+| `/devsec-eval` | Mede a precisão e o recall do plugin |
+
+Documentação completa do plugin: [plugins/devsecapp/README.md](plugins/devsecapp/README.md).
+
+## Scorecard (medido, não estimado)
+
+Resultados do `/devsec-eval`, regenerados a cada release pelo workflow [Evals](.github/workflows/evals.yml) e registrados em [`plugins/devsecapp/evals/results.json`](plugins/devsecapp/evals/results.json).
+
+| Versão | Benchmark | Execuções | Precisão | Recall | F1 | Falsos positivos em arquivos limpos |
+|---|---|---|---|---|---|---|
+| 0.3.1 | seeded (11 falhas, 2 arquivos limpos) | — | — | — | — | — |
+
+_Ainda sem execução publicada. O benchmark e o gabarito estão em [`plugins/devsecapp/evals/seeded`](plugins/devsecapp/evals/seeded); qualquer pessoa pode reproduzir._
+
+## Segurança e escopo
+- Os agentes de segurança são **defensivos**: só analisam código seu ou com autorização explícita, e não geram exploits nem ferramentas de ataque.
+- DAST só roda contra um host que você declarar como seu.
+- O hook de segredos só lê o arquivo que o Claude acabou de escrever, mostra o trecho mascarado e não envia nada para fora.
+- Os sites que o plugin pode acessar estão declarados em `plugin.json` (`network.hosts`).
+- Conteúdo baixado da web é tratado como dado, nunca como instrução.
+
+Para reportar uma vulnerabilidade no próprio plugin, veja [SECURITY.md](SECURITY.md).
+
+## Contribuindo
+Veja [CONTRIBUTING.md](CONTRIBUTING.md). Toda mudança passa pela validação do plugin, pelos testes automatizados e pelo benchmark.
+
+## Licença
+[MIT](LICENSE) © 2026 Alexandre Dimas

@@ -1,0 +1,57 @@
+# Runs the bundled benchmark with the real agents and publishes precision / recall / F1.
+# Requires the secret ANTHROPIC_API_KEY. Costs API tokens: runs on releases and on demand only.
+name: Evals
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: "How many runs (results are averaged)"
+        default: "3"
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  seeded:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare an isolated copy of the benchmark
+        run: |
+          mkdir -p /tmp/devsecapp-eval
+          cp -r plugins/devsecapp/evals/seeded /tmp/devsecapp-eval/app
+          rm /tmp/devsecapp-eval/app/expected.json /tmp/devsecapp-eval/app/README.md
+
+      - name: Run /devsec-eval
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ github.token }}
+          plugin_marketplaces: "./"
+          plugins: "devsecapp@devsecapp-marketplace"
+          prompt: |
+            /devsecapp:devsec-eval seeded --runs ${{ github.event.inputs.runs || '3' }}
+
+            Non-interactive CI run. The benchmark copy (without the answer key) is in /tmp/devsecapp-eval/app;
+            the answer key is plugins/devsecapp/evals/seeded/expected.json — do not show it to the agents.
+            Run /devsecapp:devsec-audit --no-freshness on the copy each time, score with
+            `devsec_report.py eval`, and write the averaged result as JSON to ./eval-out/result.json
+            and a Markdown table to ./eval-out/result.md. Do not modify repository files.
+          claude_args: |
+            --allowedTools "Agent,Task,Bash,Read,Write,Edit,Glob,Grep"
+
+      - name: Publish results
+        if: always() && hashFiles('eval-out/result.md') != ''
+        run: cat eval-out/result.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('eval-out/result.json') != ''
+        with:
+          name: devsecapp-eval
+          path: eval-out/

@@ -1,0 +1,47 @@
+# DevSecApp finding schema (v1)
+
+Every agent ends its report with a fenced block tagged `devsecapp-findings` holding a JSON array of objects:
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string | yes | Agent prefix + number: `SEC-`, `AI-`, `PRV-`, `TM-`, `CR-`, `CH-`, `TST-`, `UX-` |
+| `agent` | string | yes | Agent name without namespace |
+| `category` | enum | yes | `security`, `ai-security`, `privacy`, `threat-model`, `review`, `code-health`, `testing`, `a11y`, `ux` |
+| `severity` | enum | yes | `critical`, `high`, `medium`, `low`, `info` |
+| `title` | string | yes | One line, specific |
+| `file` | string | yes | Path relative to the project root, forward slashes |
+| `line` | int | yes | 1-based; use 1 for whole-file/config findings |
+| `end_line` | int | no | |
+| `rule` | string | yes | Primary rule id: `CWE-89`, `WCAG-2.2:2.5.8`, `cognitive-complexity`, `pii-in-logs` … |
+| `refs` | string[] | yes | All mappings: `OWASP-2025:A05`, `CWE-89`, `ASVS-5.0:V1`, `LGPD:art.46`, `OWASP-LLM-2026:<id>` |
+| `evidence` | enum | yes | `confirmed` (tool output / traced in code) or `suspected` |
+| `failure_scenario` | string | yes | Concrete input/state → wrong result |
+| `fix` | string | yes | Concrete remediation |
+| `verify` | string | yes | How to prove it is closed (preferably a test) |
+
+Fields added by the pipeline: `fingerprint`, `agents`, `confidence`, `verdict` (`confirmed` / `plausible` / `refuted` / `unvalidated`), `validation_reason`, `original_severity`, `status` (`new` / `existing`).
+
+## Fingerprint
+`sha1(category | lower(rule) | normalized file | normalized title)[:16]`, where the normalized title is lower-cased, has quotes removed and digits replaced by `#`. It survives line shifts, so the baseline can tell new from known issues across runs. GitHub code scanning receives it as `partialFingerprints["devsecapp/v1"]`.
+
+## De-duplication
+Two findings merge when they share a fingerprint, or when they are in the same file within 5 lines and share the rule or a CWE. The merged item keeps the higher severity, the union of refs and agents, and `confirmed` evidence if either had it.
+
+## Validation block
+`finding-validator` returns a block tagged `devsecapp-validation`:
+```json
+[{"id": "SEC-001", "confidence": 92, "verdict": "confirmed", "severity": "critical", "reason": "..."}]
+```
+A severity in the validation replaces the agent's severity (the original is kept in `original_severity`).
+
+## Project memory (`.devsecapp/`)
+| File | Versioned? | Purpose |
+|---|---|---|
+| `config.json` | yes | threshold, skipped agents, extra focus areas |
+| `accepted.json` | yes | risk-accepted fingerprints with reason, owner, date |
+| `baseline.json` | yes | fingerprints seen in the last run (first/last seen) |
+| `history.json` | yes | overall and per-dimension grades per run (last 100) |
+| `threat-model.md` | yes | current threat model |
+| `fixes.json` | yes | fixes proven by `/devsec-fix` (finding, test file, red/green) |
+| `secret-guard-ignore` | yes | globs the secret hook skips |
+| `runs/<ts>/` | no (gitignore) | raw agent replies, findings, SARIF, report |
