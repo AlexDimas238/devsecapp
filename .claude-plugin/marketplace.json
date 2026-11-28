@@ -11,7 +11,7 @@
       "name": "devsecapp",
       "source": "./plugins/devsecapp",
       "description": "Threat modeling, defensive security, AI/LLM security, LGPD privacy, code review, testing and accessibility agents; blind validation of findings; fixes proven by red-to-green tests; live CVE lookup; version checks that ask before adopting anything.",
-      "version": "0.3.3",
+      "version": "0.3.4",
       "category": "security",
       "keywords": ["security", "devsecops", "owasp", "lgpd", "llm-security", "code-review", "testing", "sarif"]
     }

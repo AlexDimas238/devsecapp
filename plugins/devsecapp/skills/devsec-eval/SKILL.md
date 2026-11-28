@@ -1,11 +1,18 @@
 ---
 name: devsec-eval
-description: Measures DevSecApp's own accuracy — runs the audit against benchmarks with known answers (the bundled seeded Next.js project, OWASP Juice Shop, OWASP NodeGoat) and reports precision, recall and F1, false positives on clean files, and what was missed, then updates the scorecard in the plugin README. Use when the user asks "quão bom é o DevSecApp", "roda os evals", "benchmark", "mede falso positivo", "testa o plugin", or before publishing a new version.
+disable-model-invocation: true
+description: MANUAL ONLY, asks for confirmation (heavy token use). Measures DevSecApp's own accuracy — runs the audit against benchmarks with known answers (the bundled seeded Next.js project, OWASP Juice Shop, OWASP NodeGoat) and reports precision, recall and F1, false positives on clean files, and what was missed, then updates the scorecard in the plugin README. Runs only when the user types /devsec-eval.
 ---
 
 # DevSecApp — Evals
 
 Prove the plugin's quality with numbers instead of claims.
+
+## Passo 0 — confirmação obrigatória (antes de qualquer leitura ou execução)
+Esta skill é manual: só roda quando o usuário digita `/devsec-eval`. Nenhuma outra skill ou agente deve chamá-la.
+1. Avise: "O benchmark é longo e consome muitos tokens da sua cota. Para continuar, responda exatamente: sim, rodar benchmark".
+2. Não leia arquivos, não execute comandos e não clone nada antes disso.
+3. Sem a resposta explícita "sim, rodar benchmark" nesta mesma conversa, pare e não execute nada.
 
 This runs locally, inside the user's own Claude Code session. It needs no API key and no CI workflow; do not set it up in CI.
 
