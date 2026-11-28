@@ -10,9 +10,9 @@ Prove the plugin's quality with numbers instead of claims.
 
 ## Passo 0 — confirmação obrigatória (antes de qualquer leitura ou execução)
 Esta skill é manual: só roda quando o usuário digita `/devsec-eval`. Nenhuma outra skill ou agente deve chamá-la.
-1. Avise: "O benchmark é longo e consome muitos tokens da sua cota. Para continuar, responda exatamente: sim, rodar benchmark".
-2. Não leia arquivos, não execute comandos e não clone nada antes disso.
-3. Sem a resposta explícita "sim, rodar benchmark" nesta mesma conversa, pare e não execute nada.
+1. Avise: "O benchmark é longo e consome muitos tokens da sua cota. Responda **sim, rodar benchmark** para executar, ou **pular** para sair sem rodar. Pular não afeta nenhuma outra skill ou agente."
+2. Se a resposta for "sim, rodar benchmark": siga para os passos abaixo.
+3. Se for "pular" ou qualquer outra coisa: encerre com uma linha confirmando que o benchmark foi pulado e nada foi executado. Não leia arquivos nem rode comandos.
 
 This runs locally, inside the user's own Claude Code session. It needs no API key and no CI workflow; do not set it up in CI.
 
