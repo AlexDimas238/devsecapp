@@ -11,25 +11,23 @@ grep -rl "OWNER" --include=*.md --include=*.json --include=*.yml . | xargs sed -
 
 ## 2. Criar o repositório público (5 min)
 ```bash
-git init && git add . && git commit -m "DevSecApp 0.3.2"
+git init && git add . && git commit -m "DevSecApp 0.3.3"
 gh repo create SEU_USUARIO/devsecapp --public --source=. --push
 ```
 Depois, no GitHub:
 - **Settings → Code security → Private vulnerability reporting → Enable**, para o `SECURITY.md` funcionar.
 - **Settings → Branches → Add rule** para `main`: exigir PR e o check **Validate**. Isso conta pontos no OpenSSF Scorecard.
-- **Settings → Secrets and variables → Actions → New secret**: `ANTHROPIC_API_KEY`, usada só pelo workflow **Evals**.
 
 O workflow **Validate** roda no primeiro push e precisa ficar verde.
 
 ## 3. Publicar a primeira release (2 min)
 ```bash
-git tag v0.3.2 && git push origin v0.3.2
+git tag v0.3.3 && git push origin v0.3.3
 ```
 O workflow **Release** confere se a tag bate com a versão, empacota `devsecapp.plugin`, gera o SHA-256 e cria a release com as notas do CHANGELOG.
 
-## 4. Rodar e publicar o benchmark (30–60 min, custa tokens de API)
-- A release dispara o workflow **Evals**. Também dá para rodar manualmente em *Actions → Evals → Run workflow*.
-- O resultado aparece no resumo da execução e como artefato `devsecapp-eval`.
+## 4. Rodar e publicar o benchmark (30–60 min, local)
+- Rode `/devsec-eval` no Claude Code, na sua máquina. Não há workflow de CI nem chave de API para isso.
 - Copie os números (precisão, recall, F1, falsos positivos) para a tabela **Scorecard** do `README.md` e para `plugins/devsecapp/evals/results.json`, e faça o commit.
 - Recomendado: rodar também no OWASP Juice Shop e no NodeGoat pelo `/devsec-eval` na sua máquina, e publicar as duas linhas.
 

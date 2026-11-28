@@ -1,7 +1,6 @@
 # DevSecApp
 
 [![Validate](https://github.com/AlexDimas238/devsecapp/actions/workflows/validate.yml/badge.svg)](https://github.com/AlexDimas238/devsecapp/actions/workflows/validate.yml)
-[![Evals](https://github.com/AlexDimas238/devsecapp/actions/workflows/evals.yml/badge.svg)](https://github.com/AlexDimas238/devsecapp/actions/workflows/evals.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/AlexDimas238/devsecapp/badge)](https://scorecard.dev/viewer/?uri=github.com/AlexDimas238/devsecapp)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
@@ -35,7 +34,7 @@ ou, no Claude Code 2.1.275 ou mais recente:
 | `/devsec-audit` | Auditoria completa: versões em vigor → modelo de ameaças → especialistas em paralelo → validação cega → nota → relatório + SARIF |
 | `/devsec-audit --diff --quick` | Rotina de PR: só os arquivos alterados, foco em segurança |
 | `/devsec-fix` | Corrige os achados críticos e altos com prova vermelho → verde |
-| `/devsec-ci` | Instala no GitHub: workflow por PR, aba Security, comentário no PR |
+| `/devsec-ci` | Instala o pre-commit de segredos e explica o SARIF e o envio opcional à aba Security do GitHub (sem API paga, sem Claude em CI) |
 | `/devsec-freshness` | Verifica versões novas de normas, ferramentas e frameworks e pede aprovação |
 | `/devsec-eval` | Mede a precisão e o recall do plugin |
 
@@ -43,7 +42,7 @@ Documentação completa do plugin: [plugins/devsecapp/README.md](plugins/devseca
 
 ## Scorecard (medido, não estimado)
 
-Resultados do `/devsec-eval`, regenerados a cada release pelo workflow [Evals](.github/workflows/evals.yml) e registrados em [`plugins/devsecapp/evals/results.json`](plugins/devsecapp/evals/results.json).
+Resultados do `/devsec-eval`, executado localmente no Claude Code (não roda em CI nem usa API paga) e registrados em [`plugins/devsecapp/evals/results.json`](plugins/devsecapp/evals/results.json).
 
 | Versão | Benchmark | Execuções | Precisão | Recall | F1 | Falsos positivos em arquivos limpos |
 |---|---|---|---|---|---|---|

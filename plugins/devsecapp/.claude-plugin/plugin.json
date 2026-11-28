@@ -1,7 +1,7 @@
 {
   "name": "devsecapp",
-  "version": "0.3.2",
-  "description": "DevSecOps for web/full-stack projects (HTML/CSS/JS/TS, Node, Next.js, React, SQL): threat modeling, defensive security, AI/LLM security, LGPD privacy, code review, code health, testing and UX/accessibility agents; a blind validator that scores findings 0-100; fixes proven by red-to-green regression tests; project memory with baseline and grade history; SARIF and a GitHub Action; a secret-guard hook; live CVE lookup (OSV, GitHub Advisory, CISA KEV, EPSS); a version-freshness check that shows how old each new standard/tool/framework release is and how often it ships, and asks before adopting it; and a bundled benchmark to measure precision and recall.",
+  "version": "0.3.3",
+  "description": "DevSecOps for web/full-stack projects (HTML/CSS/JS/TS, Node, Next.js, React, SQL): threat modeling, defensive security, AI/LLM security, LGPD privacy, code review, code health, testing and UX/accessibility agents; a blind validator that scores findings 0-100; fixes proven by red-to-green regression tests; project memory with baseline and grade history; SARIF output; a secret-guard hook; live CVE lookup (OSV, GitHub Advisory, CISA KEV, EPSS); a version-freshness check that shows how old each new standard/tool/framework release is and how often it ships, and asks before adopting it; and a bundled benchmark to measure precision and recall.",
   "author": {
     "name": "Alexandre Dimas"
   },

@@ -1,25 +1,36 @@
 ---
 name: devsec-ci
-description: Sets up DevSecApp in GitHub — a workflow that runs the audit on every pull request with Claude Code Action, uploads SARIF to GitHub code scanning so findings appear in the Security tab and inline on the PR, comments the summary, and optionally fails the check on new critical/high findings. Also sets up a local pre-commit secret scan. Use when the user asks to "colocar no CI", "rodar em todo PR", "GitHub Action", "integrar com o GitHub", "aba Security", "SARIF", "pre-commit".
+description: Sets up two free, local-first integrations — a pre-commit hook that blocks leaked secrets, and SARIF output from DevSecApp audits that can be uploaded to GitHub code scanning (Security tab). Runs no Claude in CI, uses no API key and incurs no charges. Use when the user asks to "colocar pre-commit", "bloquear segredos no commit", "SARIF", "aba Security", "code scanning", "integrar com o GitHub".
 ---
 
-# DevSecApp — CI setup
+# DevSecApp — Pre-commit e SARIF
 
-Install DevSecApp into the user's repository CI. Write files only inside the user's repo and only after showing what will be created.
+Two optional pieces. Neither uses an API key, neither calls Claude from CI, and neither generates any charge. The audit always runs locally, in the user's own Claude Code session; CI (if used) only uploads a file that already exists.
+
+Write files only inside the user's repo and only after showing what will be created.
 
 **Plugin root**: `${CLAUDE_PLUGIN_ROOT}` when set; otherwise two directories above this skill's base directory (`$PLUGIN`). Templates are in `$PLUGIN/templates/`.
 
-## Steps
-1. **Check the repo**: `git remote get-url origin` must point to GitHub. Note the default branch. If `gh` is available, check whether code scanning is available (public repos, or private with GitHub Advanced Security / Code Security); if it isn't, the workflow still runs and comments, but skip the SARIF upload step and say why.
-2. **Make the plugin installable in CI** — Claude Code Action installs plugins from marketplaces given as Git URLs or local paths. Offer two options and let the user pick:
-   - **A. Own marketplace repo (recommended for several projects)**: create a repo (e.g. `<user>/devsecapp`) containing the plugin folder and `.claude-plugin/marketplace.json` from `$PLUGIN/templates/marketplace.json`. Workflow inputs: `plugin_marketplaces: https://github.com/<user>/devsecapp.git` and `plugins: devsecapp@devsecapp-marketplace`. Private repo → the action's token needs read access to it.
-   - **B. Vendored in the project**: copy the plugin to `.github/devsecapp/devsecapp/` and the marketplace file to `.github/devsecapp/.claude-plugin/marketplace.json` with `"source": "./devsecapp"`. Inputs: `plugin_marketplaces: ./.github/devsecapp` and `plugins: devsecapp@devsecapp-marketplace`.
-3. **Write the workflow** from `$PLUGIN/templates/github-workflow.yml` to `.github/workflows/devsecapp.yml`, filling the marketplace/plugin inputs, default branch and fail policy:
-   - `fail_on: critical` (default) / `high` / `none` — the gate counts only **new** findings at or above the confidence threshold, so existing debt doesn't block every PR.
-4. **Secrets**: tell the user to add `ANTHROPIC_API_KEY` (or `CLAUDE_CODE_OAUTH_TOKEN`) in *Settings → Secrets and variables → Actions*. Never write a key into any file.
-5. **Baseline**: recommend committing `.devsecapp/baseline.json`, `accepted.json`, `config.json` and `threat-model.md` from a local `/devsec-audit` run on the default branch first, so PR runs report only what is new. Add `.devsecapp/runs/` to `.gitignore`.
-6. **Pre-commit (optional)**: if the project uses Husky or `pre-commit`, copy `$PLUGIN/hooks/scripts/secret-guard.sh` to `.devsecapp/secret-guard.sh` and `$PLUGIN/templates/pre-commit-secrets.sh` to `.devsecapp/pre-commit-secrets.sh`, then call the latter from `.husky/pre-commit` or a `local` hook in `.pre-commit-config.yaml`. It uses `gitleaks git --pre-commit --staged` when installed, otherwise the DevSecApp pattern scan. Ask before adding a dependency.
-7. **Explain cost and safety** in two lines: each PR run consumes API tokens (suggest the `--diff --quick` mode the template uses by default, and a full audit on a weekly schedule); the workflow does not run on PRs from forks, so untrusted code never reaches the secret.
+## A. Pre-commit secret scan
+1. Confirm the project is a git repo and see whether it uses Husky (`.husky/`) or `pre-commit` (`.pre-commit-config.yaml`). If neither, offer a plain `.git/hooks/pre-commit` that calls the script.
+2. Copy `$PLUGIN/hooks/scripts/secret-guard.sh` to `.devsecapp/secret-guard.sh` and `$PLUGIN/templates/pre-commit-secrets.sh` to `.devsecapp/pre-commit-secrets.sh`.
+3. Call `bash .devsecapp/pre-commit-secrets.sh` from `.husky/pre-commit`, from a `local` hook (`language: system`, `pass_filenames: false`) in `.pre-commit-config.yaml`, or from `.git/hooks/pre-commit` (then `chmod +x`).
+4. It uses `gitleaks git --pre-commit --staged --redact --no-banner` when gitleaks is installed (falling back to `gitleaks protect --staged --redact --no-banner` if that form is unsupported), otherwise the DevSecApp pattern scan on staged files. Ask before installing any dependency. False positives: mark the line with `devsecapp:allow-secret`.
+5. Test it: stage a file with a fake key (e.g. `AKIA` followed by 16 uppercase letters/digits), confirm the commit is blocked, then unstage and delete the file.
+
+## B. SARIF and GitHub code scanning
+`/devsec-audit` already writes SARIF to `.devsecapp/runs/<ts>/results.sarif`, using:
+```bash
+python3 "$PLUGIN/scripts/devsec_report.py" sarif --findings .devsecapp/runs/<ts>/findings.json --threshold 80 --out .devsecapp/runs/<ts>/results.sarif
+```
+Options: `--findings` (required), `--threshold` (minimum confidence, default 80), `--out` (default stdout). Refuted findings are never included.
+
+1. **View locally**: SARIF opens in VS Code (SARIF Viewer extension) or any SARIF viewer. No upload needed.
+2. **Upload to GitHub (optional)**: GitHub code scanning is free for public repos; private repos need GitHub Code Security. Confirm with the user that code scanning is available for the repo; if not, stop at step 1.
+3. Copy the latest SARIF to a versioned path such as `.devsecapp/results.sarif` and commit it. Do not commit the whole `runs/` folder (suggest `.devsecapp/runs/` in `.gitignore`).
+4. Copy `$PLUGIN/templates/sarif-upload.yml` to `.github/workflows/devsecapp-sarif.yml`. On each push that changes `.devsecapp/results.sarif`, it only uploads that file with `github/codeql-action/upload-sarif` (permissions `security-events: write` and `contents: read`). It does not run any audit or call Claude.
+
+Tell the user: to refresh the Security tab, run `/devsec-audit` locally, copy the new `results.sarif` over `.devsecapp/results.sarif` and commit. Findings appear in *Security → Code scanning*.
 
 ## Output
-List the files created/changed, the one secret to add, and how to see results (PR comment, *Security → Code scanning*, the `devsecapp-report` artifact).
+List the files created/changed and how to see the results. State plainly that no API key, secret or paid service is involved.

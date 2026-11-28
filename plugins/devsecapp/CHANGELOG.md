@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.3 — 2026-11-28
+- Removido o workflow Evals em CI (usava API paga).
+- `/devsec-ci` reescrito sem API paga: instala o pre-commit de segredos e orienta o SARIF, com envio opcional ao GitHub code scanning (`templates/sarif-upload.yml`). Sem chave de API, sem Claude em CI e sem cobrança.
+- `/devsec-eval` deixa explícito que roda localmente no Claude Code, sem chave de API e sem CI.
+
 ## 0.3.2 — 2026-11-28
 - Correção shellcheck SC2221/SC2222 em `secret-guard.sh` (padrão redundante removido).
 - Correção shellcheck SC2015 em `pre-commit-secrets.sh` (if/then/else).

@@ -7,6 +7,8 @@ description: Measures DevSecApp's own accuracy — runs the audit against benchm
 
 Prove the plugin's quality with numbers instead of claims.
 
+This runs locally, inside the user's own Claude Code session. It needs no API key and no CI workflow; do not set it up in CI.
+
 **Plugin root**: `${CLAUDE_PLUGIN_ROOT}` when set; otherwise two directories above this skill's base directory (`$PLUGIN`). Scorer: `$PLUGIN/scripts/devsec_report.py eval`.
 
 ## Benchmarks
