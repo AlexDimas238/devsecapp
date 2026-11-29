@@ -226,5 +226,72 @@ class Freshness(unittest.TestCase):
             self.assertEqual(item["latest"], "16.3.2")
 
 
+class Gaps(unittest.TestCase):
+    def test_merge_keeps_worst_status_and_fills_missing(self):
+        out = {g["item"]: g for g in R.merge_gaps([{"item": "rate-limit", "status": "ok"},
+                                                   {"item": "rate-limit", "status": "fail", "evidence": "app/api/login/route.ts:3"},
+                                                   {"item": "rls-missing", "status": "✅"}])}
+        self.assertEqual(out["rate-limit"]["status"], "fail")
+        self.assertEqual(out["rls-missing"]["status"], "ok")
+        self.assertEqual(out["slopsquatting"]["status"], "partial")
+        self.assertEqual(len(out), len(R.GAP_ITEMS))
+
+    def test_extract_and_report_render_block(self):
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "sec.md"), "w") as fh:
+                fh.write("```devsecapp-gaps\n" + json.dumps([{"item": "storage-public", "status": "fail",
+                         "evidence": "supabase/migrations/1.sql:9", "fix": "public = false"}]) + "\n```\n")
+            run("extract", os.path.join(d, "sec.md"), "--out", "raw.json", "--gaps-out", "gaps.json", cwd=d)
+            jdump([], os.path.join(d, "f.json"))
+            run("report", "--findings", "f.json", "--gaps", "gaps.json", "--out", "r.md", cwd=d)
+            with open(os.path.join(d, "r.md"), encoding="utf-8") as fh:
+                text = fh.read()
+            self.assertIn("## BaaS / Abuse / AI", text)
+            self.assertIn("❌ ausente", text)
+            self.assertIn("supabase/migrations/1.sql:9", text)
+
+    def test_report_without_gaps_still_has_block(self):
+        with tempfile.TemporaryDirectory() as d:
+            jdump([], os.path.join(d, "f.json"))
+            out = run("report", "--findings", "f.json", cwd=d).stdout
+            self.assertIn("BaaS / Abuse / AI", out)
+            self.assertIn("não verificado", out)
+
+    def test_gaps_dimension_counts_toward_security_cap(self):
+        s = R.compute_score([R.normalize(finding(category="gaps", severity="critical", confidence=95))])
+        self.assertEqual(s["overall"]["grade"], "D")
+        self.assertTrue(R.compute_score([], agents_run=["security-auditor"])["dimensions"]["gaps"]["ran"])
+
+
+class Releases(unittest.TestCase):
+    def item(self, eco, data, pkg="pkg", in_use=None):
+        with tempfile.TemporaryDirectory() as d:
+            jdump(data, os.path.join(d, "r.json"))
+            args = ["releases", "--ecosystem", eco, "--json", "r.json", "--package", pkg]
+            if in_use:
+                args += ["--in-use", in_use]
+            return json.loads(run(*args, cwd=d).stdout)
+
+    def test_pypi(self):
+        it = self.item("pypi", {"releases": {"2.31.0": [{"upload_time_iso_8601": "2023-05-22T15:00:00Z"}],
+                                             "2.32.3": [{"upload_time_iso_8601": "2024-05-29T15:00:00Z"}],
+                                             "3.0.0rc1": [{"upload_time_iso_8601": "2026-10-01T00:00:00Z"}]}}, "requests", "2.31.0")
+        self.assertEqual(it["latest"], "2.32.3")
+        self.assertEqual(it["id"], "pypi:requests")
+
+    def test_rubygems_cargo_pub_hex_packagist_nuget(self):
+        self.assertEqual(self.item("rubygems", [{"number": "7.2.1", "created_at": "2024-08-22"}, {"number": "8.0.0.beta1", "created_at": "2024-09-26", "prerelease": True}])["latest"], "7.2.1")
+        self.assertEqual(self.item("cargo", {"versions": [{"num": "1.40.0", "created_at": "2024-09-01"}, {"num": "1.41.0", "created_at": "2024-10-01", "yanked": True}]})["latest"], "1.40.0")
+        self.assertEqual(self.item("pub", {"versions": [{"version": "1.2.0", "published": "2024-01-01"}, {"version": "1.10.0", "published": "2024-06-01"}]})["latest"], "1.10.0")
+        self.assertEqual(self.item("hex", {"releases": [{"version": "1.7.14", "inserted_at": "2024-06-18"}]})["latest"], "1.7.14")
+        self.assertEqual(self.item("packagist", {"packages": {"laravel/framework": [{"version": "v11.9.0", "time": "2024-05-21"}]}}, "laravel/framework")["latest"], "11.9.0")
+        self.assertEqual(self.item("nuget", {"items": [{"items": [{"catalogEntry": {"version": "13.0.3", "published": "2023-03-08"}}]}]})["latest"], "13.0.3")
+
+    def test_depsdev_format(self):
+        it = self.item("go", {"versions": [{"versionKey": {"version": "v1.9.0"}, "publishedAt": "2024-01-01T00:00:00Z"},
+                                           {"versionKey": {"version": "v1.10.0"}, "publishedAt": "2024-06-01T00:00:00Z"}]}, "github.com/x/y")
+        self.assertEqual(it["latest"], "v1.10.0")
+
+
 if __name__ == "__main__":
     unittest.main()

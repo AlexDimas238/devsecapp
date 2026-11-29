@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "plugin_version": "0.3.0",
+  "plugin_version": "0.4.0",
   "freshness_days": 30,
   "notes": "Versions of every standard, list and tool the DevSecApp agents cite. 'in_use' is what the agent prompts were written against. 'releases' is the known history (newest first) used to compute age and update cadence. 'last_verified' null means it must be checked on the next run. This file is never changed automatically: newer versions found at run time are shown to the user for approval and recorded per project in .devsecapp/knowledge-overrides.json.",
   "items": [
@@ -365,6 +365,135 @@
       "source": "https://github.com/aquasecurity/trivy/releases",
       "check": "Compare `trivy --version` with the latest GitHub release. Verify the release is signed: Trivy's distribution was compromised in a 2026 supply-chain incident — install only from the official channel and check signatures.",
       "releases": [],
+      "last_verified": null
+    },
+    {
+      "id": "pip-audit",
+      "name": "pip-audit",
+      "kind": "tool",
+      "in_use": "installed",
+      "used_by": [
+        "security-auditor"
+      ],
+      "source": "https://github.com/pypa/pip-audit/releases",
+      "check": "Compare `pip-audit --version` with the latest release.",
+      "releases": [],
+      "last_verified": null
+    },
+    {
+      "id": "govulncheck",
+      "name": "govulncheck",
+      "kind": "tool",
+      "in_use": "installed",
+      "used_by": [
+        "security-auditor"
+      ],
+      "source": "https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck?tab=versions",
+      "check": "Compare `govulncheck -version` with the latest release.",
+      "releases": [],
+      "last_verified": null
+    },
+    {
+      "id": "cargo-audit",
+      "name": "cargo-audit",
+      "kind": "tool",
+      "in_use": "installed",
+      "used_by": [
+        "security-auditor"
+      ],
+      "source": "https://github.com/rustsec/rustsec/releases",
+      "check": "Compare `cargo audit --version` with the latest release.",
+      "releases": [],
+      "last_verified": null
+    },
+    {
+      "id": "bundler-audit",
+      "name": "bundler-audit",
+      "kind": "tool",
+      "in_use": "installed",
+      "used_by": [
+        "security-auditor"
+      ],
+      "source": "https://github.com/rubysec/bundler-audit/releases",
+      "check": "Compare `bundler-audit version` with the latest release.",
+      "releases": [],
+      "last_verified": null
+    },
+    {
+      "id": "dependency-check",
+      "name": "OWASP Dependency-Check",
+      "kind": "tool",
+      "in_use": "installed",
+      "used_by": [
+        "security-auditor"
+      ],
+      "source": "https://github.com/dependency-check/DependencyCheck/releases",
+      "check": "Compare `dependency-check --version` with the latest release.",
+      "releases": [],
+      "last_verified": null
+    },
+    {
+      "id": "shellcheck",
+      "name": "ShellCheck",
+      "kind": "tool",
+      "in_use": "installed",
+      "used_by": [
+        "security-auditor",
+        "code-analyzer"
+      ],
+      "source": "https://github.com/koalaman/shellcheck/releases",
+      "check": "Compare `shellcheck --version` with the latest release.",
+      "releases": [],
+      "last_verified": null
+    },
+    {
+      "id": "tflint",
+      "name": "TFLint",
+      "kind": "tool",
+      "in_use": "installed",
+      "used_by": [
+        "security-auditor",
+        "code-analyzer"
+      ],
+      "source": "https://github.com/terraform-linters/tflint/releases",
+      "check": "Compare `tflint --version` with the latest release.",
+      "releases": [],
+      "last_verified": null
+    },
+    {
+      "id": "kube-linter",
+      "name": "KubeLinter",
+      "kind": "tool",
+      "in_use": "installed",
+      "used_by": [
+        "security-auditor",
+        "code-analyzer"
+      ],
+      "source": "https://github.com/stackrox/kube-linter/releases",
+      "check": "Compare `kube-linter version` with the latest release.",
+      "releases": [],
+      "last_verified": null
+    },
+    {
+      "id": "deps-dev",
+      "name": "deps.dev API (Open Source Insights)",
+      "kind": "data-source",
+      "in_use": "v3",
+      "status": "final",
+      "used_by": [
+        "security-auditor",
+        "finding-validator",
+        "devsec-freshness"
+      ],
+      "source": "https://docs.deps.dev/api/v3/",
+      "check": "Confirm the v3 API is still current (https://api.deps.dev/v3/systems/<system>/packages/<name>); used for package existence (slopsquatting) and release history of npm, PyPI, Maven, NuGet, Go and Cargo.",
+      "releases": [
+        {
+          "version": "v3",
+          "date": "2023-08-01",
+          "note": "approximate date of v3 general availability; verify"
+        }
+      ],
       "last_verified": null
     }
   ],

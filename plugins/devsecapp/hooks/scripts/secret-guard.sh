@@ -89,13 +89,13 @@ patterns=(
   'Chave de API Google|AIza[0-9A-Za-z_\-]{35}'
   'Chave privada|-----BEGIN ([A-Z]+ )?PRIVATE KEY-----'
   'Access token do Mercado Pago|APP_USR-[0-9]{10,}-[0-9]{6}-[a-f0-9]{32}-[0-9]{6,}'
-  'Segredo exposto no navegador (NEXT_PUBLIC_)|NEXT_PUBLIC_[A-Z0-9_]*(SECRET|PRIVATE|SERVICE_ROLE|PASSWORD|TOKEN)[A-Z0-9_]*[[:space:]]*[=:][[:space:]]*["'"'"']?[^"'"'"'[:space:]]{8,}'
+  'Segredo exposto no cliente (prefixo público)|(NEXT_PUBLIC_|VITE_|EXPO_PUBLIC_|REACT_APP_|NUXT_PUBLIC_|GATSBY_|PUBLIC_)[A-Z0-9_]*(SECRET|PRIVATE|SERVICE_ROLE|PASSWORD|TOKEN)[A-Z0-9_]*[[:space:]]*[=:][[:space:]]*["'"'"']?[^"'"'"'[:space:]]{8,}'
   'Senha/segredo fixo no código|(password|passwd|senha|secret|api_?key)["'"'"']?[[:space:]]*[:=][[:space:]]*["'"'"'][^"'"'"'$\{<]{8,}["'"'"']'
 )
 seen=""
 for entry in "${patterns[@]}"; do
   name="${entry%%|*}"; rx="${entry#*|}"
-  hits="$(grep -nEi -- "$rx" "$file" 2>/dev/null | grep -v 'devsecapp:allow-secret' | grep -viE 'example|placeholder|your[_-]|xxxx|changeme|<[a-z_]+>|process\.env|import\.meta\.env' | head -n 3)"
+  hits="$(grep -nEi -- "$rx" "$file" 2>/dev/null | grep -v 'devsecapp:allow-secret' | grep -viE 'example|placeholder|your[_-]|xxxx|changeme|<[a-z_]+>|process\.env|import\.meta\.env|os\.environ|getenv|System\.getenv|ENV\[|Environment\.GetEnvironmentVariable|env::var|Deno\.env|Bun\.env' | head -n 3)"
   [ -z "$hits" ] && continue
   while IFS= read -r h; do
     ln="${h%%:*}"
@@ -105,11 +105,23 @@ for entry in "${patterns[@]}"; do
   done <<<"$hits"
 done
 
+# Leitura de service_role por prefixo público
+pub_rx='(NEXT_PUBLIC_|VITE_|EXPO_PUBLIC_|REACT_APP_|NUXT_PUBLIC_|GATSBY_|PUBLIC_)[A-Z0-9_]*SERVICE_ROLE|--dart-define(-from-file)?[= ][A-Z0-9_]*SERVICE_ROLE'
+hits="$(grep -nE -- "$pub_rx" "$file" 2>/dev/null | grep -v 'devsecapp:allow-secret' | head -n 3)"
+if [ -n "$hits" ]; then
+  while IFS= read -r h; do
+    ln="${h%%:*}"
+    case " $seen " in *" $ln "*) continue ;; esac
+    seen="$seen $ln"
+    add "Chave service_role em variável pública (vai para o cliente) na linha $ln: $(printf '%s' "${h#*:}" | redact | sed 's/^[[:space:]]*//')"
+  done <<<"$hits"
+fi
+
 if [ -n "$findings" ]; then
   {
     printf 'DevSecApp secret guard — possível segredo em %s\n' "$file"
     printf '%s' "$findings"
-    printf 'Mova o valor para uma variável de ambiente (process.env.X) em um .env que esteja no .gitignore, e troque a chave se ela já foi exposta.\n'
+    printf 'Mova o valor para uma variável de ambiente lida no servidor (process.env.X, os.environ, System.getenv, ENV[...], Environment.GetEnvironmentVariable) em um .env que esteja no .gitignore, nunca com prefixo público, e troque a chave se ela já foi exposta.\n'
     printf 'Se for falso positivo, adicione o comentário "devsecapp:allow-secret" na linha.\n'
   } >&2
   exit 2

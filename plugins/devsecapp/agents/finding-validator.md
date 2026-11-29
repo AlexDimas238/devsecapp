@@ -14,12 +14,14 @@ You receive a JSON array of findings **without** the reasoning that produced the
 1. Open `file` at `line` (± 40 lines) and follow the data flow at least one hop upstream (callers, middleware, validation, framework defaults) and one hop downstream (the sink).
 2. Look for anything that makes it **not exploitable or not a bug**:
    - input is validated/sanitized/parameterized earlier, or typed so the bad value can't reach the sink;
-   - an auth/authZ check exists in a layout, wrapper, decorator, server action helper or database policy (e.g. Postgres RLS, Supabase policies);
+   - an auth/authZ check exists in a layout, wrapper, decorator, middleware, filter, server action helper or database policy (e.g. Postgres RLS, Supabase policies, Firebase rules);
    - the framework escapes or blocks it by default (React text escaping, Next.js server-action origin checks, ORM parameterization);
    - the code is dead, test-only, example or behind a disabled feature flag;
-   - the dependency version is not actually in the affected range (check the lockfile, not just `package.json`);
+   - the dependency version is not actually in the affected range — check the lockfile of the **right ecosystem** (`package-lock.json`/`pnpm-lock.yaml`/`yarn.lock`, `poetry.lock`/`uv.lock`/pinned `requirements.txt`, `gradle.lockfile`/`mvn dependency:tree`, `packages.lock.json`, `go.sum`/`go list -m`, `Cargo.lock`, `composer.lock`, `Gemfile.lock`, `pubspec.lock`, `mix.lock`, `Package.resolved`), not just the manifest range;
+   - **RLS findings**: a later migration enables RLS or adds a restrictive policy for that table (search all of `supabase/migrations/`, `migrations/` in order), or `pg_policies`/`pg_tables` output supplied by the orchestrator shows `rowsecurity = true` with an `auth.uid()` policy; the table is not in an exposed schema; the access path uses only server-side code with its own authZ;
+   - **slopsquatting findings**: the package exists in its registry with real history (only refute with registry output from this run);
    - the CVE id itself cannot be confirmed in a live source this run (`osv-scanner`, `npm audit --json`, or the GitHub/NVD advisory) — an id that exists only in the finding text scores below 20.
-3. If cheap and safe, run something that settles it: an existing test, `npm ls <pkg>`, a lint rule, a type check. Never send traffic to remote hosts.
+3. If cheap and safe, run something that settles it: an existing test, the ecosystem's dependency listing (`npm ls <pkg>`, `pip show`, `go list -m all`, `cargo tree -i <crate>`, `dotnet list package`, `bundle list`, `composer show`), a lint rule, a type check. Never send traffic to remote hosts.
 4. Score with this rubric and give one-line reasoning:
 
 | Score | Meaning |

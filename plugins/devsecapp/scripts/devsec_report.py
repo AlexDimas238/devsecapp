@@ -9,6 +9,8 @@ Subcommands
   sarif     write SARIF 2.1.0 for GitHub code scanning
   report    render a Markdown report from findings + score
   eval      precision / recall / F1 against a ground-truth file
+  freshness age, cadence and approval status of newer versions
+  releases  freshness item from npm, pypi, maven, nuget, go, cargo, packagist, rubygems, pub, hex or deps.dev
 
 Typical pipeline (paths relative to the audited project):
   devsec_report.py extract runs/<ts>/agents/*.md --out runs/<ts>/raw.json
@@ -27,7 +29,7 @@ import os
 import re
 import sys
 
-VERSION = "0.3.5"
+VERSION = "0.4.0"
 SEVERITIES = ["critical", "high", "medium", "low", "info"]
 SEV_RANK = {s: i for i, s in enumerate(SEVERITIES)}
 PENALTY = {"critical": 25, "high": 10, "medium": 4, "low": 1, "info": 0}
@@ -41,10 +43,24 @@ DIMENSIONS = {
     "testing": "Testes",
     "a11y": "Acessibilidade",
     "ux": "Usabilidade",
+    "gaps": "BaaS / Abuso / IA",
 }
+GAP_ITEMS = {
+    "rls-missing": "RLS ausente (CWE-862)",
+    "rls-permissive": "RLS permissiva / service_role exposta (CWE-284)",
+    "storage-public": "Storage público (CWE-552)",
+    "rate-limit": "Rate limit e DoS (CWE-770/CWE-799)",
+    "prompt-injection": "Prompt injection (OWASP LLM01)",
+    "llm-output": "Saída de LLM sem validação / alucinação (OWASP LLM05, LLM09)",
+    "slopsquatting": "Slopsquatting / dependência inexistente",
+}
+GAP_STATUS = {"ok": "✅ ok", "partial": "⚠️ parcial", "fail": "❌ ausente", "na": "N/A"}
+GAP_ALIASES = {"✅": "ok", "pass": "ok", "⚠️": "partial", "warn": "partial", "unknown": "partial",
+               "❌": "fail", "missing": "fail", "ausente": "fail", "n/a": "na", "none": "na"}
+GAP_RANK = {"fail": 0, "partial": 1, "ok": 2, "na": 3}
 SARIF_LEVEL = {"critical": "error", "high": "error", "medium": "warning", "low": "note", "info": "note"}
 SARIF_SCORE = {"critical": "9.5", "high": "8.0", "medium": "5.5", "low": "3.0", "info": "0.0"}
-BLOCK_RE = re.compile(r"```(devsecapp-findings|devsecapp-validation)[^\n]*\n(.*?)```", re.S)
+BLOCK_RE = re.compile(r"```(devsecapp-findings|devsecapp-validation|devsecapp-gaps)[^\n]*\n(.*?)```", re.S)
 
 
 def _load(path, default=None):
@@ -113,7 +129,7 @@ def normalize(f):
 
 # ---------------------------------------------------------------- extract
 def cmd_extract(a):
-    findings, validation, errors = [], [], []
+    findings, validation, gaps, errors = [], [], [], []
     paths = []
     for pattern in a.inputs:
         paths.extend(sorted(glob.glob(pattern)) or [pattern])
@@ -128,10 +144,12 @@ def cmd_extract(a):
                 continue
             if isinstance(data, dict):
                 data = [data]
-            (findings if kind == "devsecapp-findings" else validation).extend(data)
+            {"devsecapp-findings": findings, "devsecapp-validation": validation, "devsecapp-gaps": gaps}[kind].extend(data)
     _dump(findings, a.out)
     if a.validation_out:
         _dump(validation, a.validation_out)
+    if getattr(a, "gaps_out", None):
+        _dump(merge_gaps(gaps), a.gaps_out)
     for e in errors:
         print("warning:", e, file=sys.stderr)
     print(f"extracted {len(findings)} findings, {len(validation)} validations from {len(paths)} files", file=sys.stderr)
@@ -227,6 +245,8 @@ def _grade(points):
 AGENT_DIMS = {"security-auditor": ["security"], "ai-security-auditor": ["ai-security"], "privacy-auditor": ["privacy"],
               "threat-modeler": ["threat-model"], "code-reviewer": ["review"], "code-analyzer": ["code-health"],
               "system-tester": ["testing"], "ux-tester": ["a11y", "ux"]}
+AGENT_DIMS["security-auditor"].append("gaps")
+AGENT_DIMS["ai-security-auditor"].append("gaps")
 
 
 def compute_score(findings, threshold=80, agents_run=None):
@@ -244,7 +264,7 @@ def compute_score(findings, threshold=80, agents_run=None):
                      "counts": {s: sum(f["severity"] == s for f in fs) for s in SEVERITIES}}
     ran_dims = [d for d in dims.values() if d["ran"]] or list(dims.values())
     avg = sum(d["points"] or 0 for d in ran_dims) / len(ran_dims)
-    sec = [dims[k]["points"] for k in ("security", "ai-security", "privacy", "threat-model") if dims[k]["ran"]]
+    sec = [dims[k]["points"] for k in ("security", "ai-security", "privacy", "threat-model", "gaps") if dims[k]["ran"]]
     overall = min([avg] + sec)  # the weakest security dimension caps the overall grade
     if any(f["severity"] == "critical" for f in counted):
         overall = min(overall, 59)  # any open critical → at most D
@@ -321,6 +341,43 @@ def cmd_sarif(a):
     print(f"SARIF with {len(sarif['runs'][0]['results'])} results", file=sys.stderr)
 
 
+
+# ---------------------------------------------------------------- gaps
+def _gap_status(v):
+    v = str(v or "").strip().lower()
+    v = GAP_ALIASES.get(v, v)
+    return v if v in GAP_STATUS else "partial"
+
+
+def merge_gaps(items):
+    """Normaliza o bloco de gap checks: um item por chave, o pior status vence, toda chave presente."""
+    out = {}
+    for g in items or []:
+        if not isinstance(g, dict):
+            continue
+        key = str(g.get("item", "")).strip().lower()
+        if not key:
+            continue
+        cur = {"item": key, "status": _gap_status(g.get("status")), "evidence": g.get("evidence", "") or "", "fix": g.get("fix", "") or ""}
+        prev = out.get(key)
+        if prev is None or GAP_RANK[cur["status"]] < GAP_RANK[prev["status"]]:
+            out[key] = cur
+        elif GAP_RANK[cur["status"]] == GAP_RANK[prev["status"]] and cur["evidence"] and cur["evidence"] not in prev["evidence"]:
+            prev["evidence"] = "; ".join(x for x in (prev["evidence"], cur["evidence"]) if x)
+    for key in GAP_ITEMS:
+        out.setdefault(key, {"item": key, "status": "partial", "evidence": "não verificado nesta execução", "fix": ""})
+    order = list(GAP_ITEMS) + sorted(k for k in out if k not in GAP_ITEMS)
+    return [out[k] for k in order]
+
+
+def render_gaps(gaps):
+    L = ["## BaaS / Abuse / AI", "", "| Item | Status | Evidência | Correção |", "|---|---|---|---|"]
+    cell = lambda t: str(t or "—").replace("|", "\\|").replace("\n", " ")
+    for g in merge_gaps(gaps):
+        L.append(f"| {GAP_ITEMS.get(g['item'], g['item'])} | {GAP_STATUS[g['status']]} | {cell(g['evidence'])} | {cell(g['fix'])} |")
+    return L + [""]
+
+
 # ---------------------------------------------------------------- report
 ICON = {"critical": "🔴", "high": "🟠", "medium": "🟡", "low": "⚪", "info": "·"}
 
@@ -347,7 +404,9 @@ def cmd_report(a):
             L.append(f"| {d['label']} | — (não executado) | | | | |")
             continue
         L.append(f"| {d['label']} | {d['grade']} | {c['critical']} | {c['high']} | {c['medium']} | {c['low']} |")
-    L += ["", "## Achados", "", "| # | Sev | Conf | Status | Área | Local | Achado | Agentes |", "|---|---|---|---|---|---|---|---|"]
+    L.append("")
+    L += render_gaps(_load(getattr(a, "gaps", None), []) or [])
+    L += ["## Achados", "", "| # | Sev | Conf | Status | Área | Local | Achado | Agentes |", "|---|---|---|---|---|---|---|---|"]
     for i, f in enumerate(main, 1):
         conf = "—" if f.get("confidence") is None else str(f["confidence"])
         L.append(f"| {i} | {ICON[f['severity']]} {f['severity']} | {conf} | {f.get('status', '')} | {f.get('category')} | `{f['file']}:{f['line']}` | {f.get('title', '')} | {', '.join(f.get('agents', []))} |")
@@ -549,18 +608,83 @@ def cmd_freshness(a):
           f"{sum(r['needs_approval'] for r in res)} need approval, {sum(r['verification_stale'] for r in res)} stale checks", file=sys.stderr)
 
 
-def cmd_npm_releases(a):
-    """Turn `npm view <pkg> time --json` output into a freshness item."""
-    times = _load(a.time_json, {})
-    rels = []
-    for ver, ts in times.items():
-        if ver in ("created", "modified"):
-            continue
-        m = _SEMVER.match(ver)
-        rels.append({"version": ver, "date": str(ts)[:10], "prerelease": m is None})
+_STABLE = re.compile(r"^v?(\d+(?:\.\d+){0,3})(?:[.-](?:Final|RELEASE|GA))?$")
+REGISTRY_URL = {
+    "npm": "https://www.npmjs.com/package/{p}?activeTab=versions",
+    "pypi": "https://pypi.org/project/{p}/#history",
+    "maven": "https://central.sonatype.com/artifact/{p}",
+    "nuget": "https://www.nuget.org/packages/{p}#versions-body-tab",
+    "go": "https://pkg.go.dev/{p}?tab=versions",
+    "cargo": "https://crates.io/crates/{p}/versions",
+    "packagist": "https://packagist.org/packages/{p}",
+    "rubygems": "https://rubygems.org/gems/{p}/versions",
+    "pub": "https://pub.dev/packages/{p}/versions",
+    "hex": "https://hex.pm/packages/{p}",
+}
+DEPSDEV_SYSTEM = {"npm": "NPM", "pypi": "PYPI", "maven": "MAVEN", "nuget": "NUGET", "go": "GO", "cargo": "CARGO"}
+
+
+def _vtuple(v):
+    m = _STABLE.match(str(v))
+    return tuple(int(x) for x in m.group(1).split(".")) if m else ()
+
+
+def parse_registry(eco, data, package=""):
+    """Converte a resposta do registry em [(versão, data ISO, pré-release?)]."""
+    out = []
+    add = lambda v, d, pre=False: out.append((str(v), str(d or "")[:10], bool(pre) or not _STABLE.match(str(v))))
+    if isinstance(data, dict) and isinstance(data.get("versions"), list) and data["versions"] and "versionKey" in data["versions"][0]:
+        for v in data["versions"]:
+            add(v["versionKey"].get("version"), v.get("publishedAt"))
+        return out
+    if eco == "npm":
+        for v, ts in (data or {}).items():
+            if v not in ("created", "modified"):
+                add(v, ts)
+    elif eco == "pypi":
+        for v, files in (data.get("releases") or {}).items():
+            ts = min((f.get("upload_time_iso_8601") or f.get("upload_time") or "" for f in files), default="")
+            if ts:
+                add(v, ts, all(f.get("yanked") for f in files))
+    elif eco == "rubygems":
+        for v in data or []:
+            add(v.get("number"), v.get("created_at"), v.get("prerelease"))
+    elif eco == "cargo":
+        for v in data.get("versions") or []:
+            add(v.get("num"), v.get("created_at"), v.get("yanked"))
+    elif eco == "packagist":
+        pk = data.get("packages") or {}
+        for v in pk.get(package) or next(iter(pk.values()), []):
+            add(str(v.get("version", "")).lstrip("v"), v.get("time"))
+    elif eco == "nuget":
+        for page in data.get("items") or []:
+            for leaf in page.get("items") or []:
+                ce = leaf.get("catalogEntry") or {}
+                add(ce.get("version"), ce.get("published"), ce.get("listed") is False)
+    elif eco == "pub":
+        for v in data.get("versions") or []:
+            add(v.get("version"), v.get("published"), v.get("retracted"))
+    elif eco == "hex":
+        for v in data.get("releases") or []:
+            add(v.get("version"), v.get("inserted_at"))
+    elif eco == "go":
+        for v in data.get("Versions") or data.get("versions") or []:
+            if isinstance(v, dict):
+                add(v.get("Version") or v.get("version"), v.get("Time") or v.get("time"))
+    elif eco == "maven":
+        for d in (data.get("response") or {}).get("docs") or []:
+            ts = d.get("timestamp")
+            add(d.get("v"), _dt.datetime.fromtimestamp(ts / 1000, _dt.timezone.utc).isoformat() if ts else "")
+    else:
+        raise SystemExit(f"unknown ecosystem: {eco}")
+    return out
+
+
+def build_release_item(eco, package, data, in_use=None, major_only=False):
+    rels = [{"version": v, "date": d, "prerelease": pre} for v, d, pre in parse_registry(eco, data, package) if v]
     rels.sort(key=lambda r: r["date"], reverse=True)
     stable = [r for r in rels if not r["prerelease"]]
-    if a.major_only:
+    if major_only:
         seen, majors = set(), []
         for r in sorted(stable, key=lambda r: r["date"]):
             mj = r["version"].lstrip("v").split(".")[0]
@@ -570,15 +694,25 @@ def cmd_npm_releases(a):
         stable_hist = sorted(majors, key=lambda r: r["date"], reverse=True)
     else:
         stable_hist = stable
-    latest = max(stable, key=lambda r: tuple(int(x) for x in _SEMVER.match(r["version"]).groups())) if stable else None
-    item = {"id": f"npm:{a.package}", "name": a.package, "kind": "dependency", "in_use": a.in_use,
+    latest = max(stable, key=lambda r: _vtuple(r["version"])) if stable else None
+    prefix = "npm" if eco == "npm" else eco
+    item = {"id": f"{prefix}:{package}", "name": package, "kind": "dependency", "ecosystem": eco, "in_use": in_use,
             "latest": latest["version"] if latest else None, "latest_date": latest["date"] if latest else None,
-            "releases": stable_hist[:40] + ([r for r in stable if r["version"] == a.in_use] if a.in_use else []),
-            "source": f"https://www.npmjs.com/package/{a.package}?activeTab=versions", "last_verified": _now()[:10]}
-    # keep the in-use version in history so "versions behind" can be computed
+            "releases": stable_hist[:40] + ([r for r in stable if r["version"] == in_use] if in_use else []),
+            "source": REGISTRY_URL.get(eco, "https://deps.dev").format(p=package), "last_verified": _now()[:10]}
     seen = set()
     item["releases"] = [r for r in item["releases"] if not (r["version"] in seen or seen.add(r["version"]))]
-    _dump(item, a.out)
+    return item
+
+
+def cmd_npm_releases(a):
+    """Turn `npm view <pkg> time --json` output into a freshness item."""
+    _dump(build_release_item("npm", a.package, _load(a.time_json, {}), a.in_use, a.major_only), a.out)
+
+
+def cmd_releases(a):
+    """Freshness item from any registry (npm, pypi, maven, nuget, go, cargo, packagist, rubygems, pub, hex) or deps.dev."""
+    _dump(build_release_item(a.ecosystem, a.package, _load(a.json, {}), a.in_use, a.major_only), a.out)
 
 
 def main(argv=None):
@@ -587,7 +721,8 @@ def main(argv=None):
     sub = p.add_subparsers(dest="cmd", required=True)
 
     s = sub.add_parser("extract"); s.add_argument("inputs", nargs="+"); s.add_argument("--out", default="-")
-    s.add_argument("--validation-out"); s.set_defaults(fn=cmd_extract)
+    s.add_argument("--validation-out"); s.add_argument("--gaps-out", help="write the merged devsecapp-gaps block")
+    s.set_defaults(fn=cmd_extract)
 
     s = sub.add_parser("merge"); s.add_argument("--findings", required=True); s.add_argument("--validation")
     s.add_argument("--threshold", type=int, default=80); s.add_argument("--out", default="-"); s.set_defaults(fn=cmd_merge)
@@ -603,7 +738,8 @@ def main(argv=None):
     s.add_argument("--out", default="-"); s.set_defaults(fn=cmd_sarif)
 
     s = sub.add_parser("report"); s.add_argument("--findings", required=True); s.add_argument("--score")
-    s.add_argument("--baseline-summary"); s.add_argument("--target", default="project")
+    s.add_argument("--baseline-summary"); s.add_argument("--gaps", help="gaps.json (BaaS / Abuse / AI block)")
+    s.add_argument("--target", default="project")
     s.add_argument("--threshold", type=int, default=80); s.add_argument("--out", default="-"); s.set_defaults(fn=cmd_report)
 
     s = sub.add_parser("eval"); s.add_argument("--findings", required=True); s.add_argument("--truth", required=True)
@@ -618,6 +754,11 @@ def main(argv=None):
     s.add_argument("--time-json", required=True); s.add_argument("--package", required=True); s.add_argument("--in-use")
     s.add_argument("--major-only", action="store_true", help="cadence from major releases only")
     s.add_argument("--out", default="-"); s.set_defaults(fn=cmd_npm_releases)
+
+    s = sub.add_parser("releases", help="build a freshness item from a registry or deps.dev JSON response")
+    s.add_argument("--ecosystem", required=True, choices=sorted(REGISTRY_URL)); s.add_argument("--json", required=True)
+    s.add_argument("--package", required=True); s.add_argument("--in-use")
+    s.add_argument("--major-only", action="store_true"); s.add_argument("--out", default="-"); s.set_defaults(fn=cmd_releases)
 
     a = p.parse_args(argv)
     a.fn(a)
