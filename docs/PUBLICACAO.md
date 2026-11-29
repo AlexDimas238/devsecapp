@@ -11,7 +11,7 @@ grep -rl "OWNER" --include=*.md --include=*.json --include=*.yml . | xargs sed -
 
 ## 2. Criar o repositório público (5 min)
 ```bash
-git init && git add . && git commit -m "DevSecApp 0.3.5"
+git init && git add . && git commit -m "DevSecApp 0.4.0"
 gh repo create SEU_USUARIO/devsecapp --public --source=. --push
 ```
 Depois, no GitHub:
@@ -22,7 +22,7 @@ O workflow **Validate** roda no primeiro push e precisa ficar verde.
 
 ## 3. Publicar a primeira release (2 min)
 ```bash
-git tag v0.3.5 && git push origin v0.3.4
+git tag v0.4.0 && git push origin v0.4.0
 ```
 O workflow **Release** confere se a tag bate com a versão, empacota `devsecapp.plugin`, gera o SHA-256 e cria a release com as notas do CHANGELOG.
 

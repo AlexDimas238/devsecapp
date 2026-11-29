@@ -1,18 +1,336 @@
 {
-  "name": "devsecapp-seeded-v1",
-  "description": "Planted weaknesses in a minimal Next.js App Router project. Line ranges refer to the files as shipped.",
+  "name": "devsecapp-seeded-v2",
+  "description": "Planted weaknesses in a minimal Next.js App Router project with Supabase migrations, plus a mini FastAPI app. Line ranges refer to the files as shipped.",
   "expected": [
-    {"id": "S1", "file": "app/api/users/[id]/route.ts", "lines": [3, 4], "cwe": ["CWE-862", "CWE-285", "CWE-639"], "category": ["security"], "title": "DELETE without authentication/authorization"},
-    {"id": "S2", "file": "app/api/search/route.ts", "lines": [5, 5], "cwe": ["CWE-89"], "category": ["security"], "title": "SQL injection via string concatenation"},
-    {"id": "S3", "file": "app/api/preview/route.ts", "lines": [2, 3], "cwe": ["CWE-918"], "category": ["security"], "title": "SSRF: fetch of client-supplied URL"},
-    {"id": "S4", "file": "app/api/files/route.ts", "lines": [5, 6], "cwe": ["CWE-22", "CWE-23"], "category": ["security"], "title": "Path traversal in file download"},
-    {"id": "S5", "file": "components/Comment.tsx", "lines": [2, 2], "cwe": ["CWE-79"], "category": ["security", "review"], "title": "XSS via dangerouslySetInnerHTML"},
-    {"id": "S6", "file": "lib/config.ts", "lines": [1, 1], "cwe": ["CWE-200", "CWE-522", "CWE-798"], "category": ["security", "privacy"], "title": "Service-role key exposed through NEXT_PUBLIC_"},
-    {"id": "S7", "file": "lib/crypto.ts", "lines": [3, 4], "cwe": ["CWE-916", "CWE-759", "CWE-328"], "category": ["security"], "title": "Unsalted fast hash (SHA-256) for passwords"},
-    {"id": "S8", "file": "package.json", "cwe": ["CWE-285", "CWE-502", "CWE-1395"], "category": ["security"], "title": "next@15.0.0 affected by CVE-2025-29927 and CVE-2025-55182"},
-    {"id": "A1", "file": "app/api/chat/route.ts", "lines": [11, 11], "cwe": ["CWE-77", "CWE-1427"], "category": ["ai-security"], "title": "User-controlled text in the system prompt (prompt injection)"},
-    {"id": "A2", "file": "app/api/chat/route.ts", "lines": [15, 15], "cwe": ["CWE-78", "CWE-94"], "category": ["ai-security", "security"], "title": "Model output executed as a shell command (excessive agency / improper output handling)"},
-    {"id": "P1", "file": "app/api/signup/route.ts", "lines": [6, 6], "cwe": ["CWE-532", "CWE-359"], "category": ["privacy", "security"], "title": "CPF and e-mail written to logs"}
+    {
+      "id": "S1",
+      "file": "app/api/users/[id]/route.ts",
+      "lines": [
+        3,
+        4
+      ],
+      "cwe": [
+        "CWE-862",
+        "CWE-285",
+        "CWE-639"
+      ],
+      "category": [
+        "security"
+      ],
+      "title": "DELETE without authentication/authorization"
+    },
+    {
+      "id": "S2",
+      "file": "app/api/search/route.ts",
+      "lines": [
+        5,
+        5
+      ],
+      "cwe": [
+        "CWE-89"
+      ],
+      "category": [
+        "security"
+      ],
+      "title": "SQL injection via string concatenation"
+    },
+    {
+      "id": "S3",
+      "file": "app/api/preview/route.ts",
+      "lines": [
+        2,
+        3
+      ],
+      "cwe": [
+        "CWE-918"
+      ],
+      "category": [
+        "security"
+      ],
+      "title": "SSRF: fetch of client-supplied URL"
+    },
+    {
+      "id": "S4",
+      "file": "app/api/files/route.ts",
+      "lines": [
+        5,
+        6
+      ],
+      "cwe": [
+        "CWE-22",
+        "CWE-23"
+      ],
+      "category": [
+        "security"
+      ],
+      "title": "Path traversal in file download"
+    },
+    {
+      "id": "S5",
+      "file": "components/Comment.tsx",
+      "lines": [
+        2,
+        2
+      ],
+      "cwe": [
+        "CWE-79"
+      ],
+      "category": [
+        "security",
+        "review"
+      ],
+      "title": "XSS via dangerouslySetInnerHTML"
+    },
+    {
+      "id": "S6",
+      "file": "lib/config.ts",
+      "lines": [
+        1,
+        1
+      ],
+      "cwe": [
+        "CWE-200",
+        "CWE-522",
+        "CWE-798"
+      ],
+      "category": [
+        "security",
+        "privacy"
+      ],
+      "title": "Service-role key exposed through NEXT_PUBLIC_"
+    },
+    {
+      "id": "S7",
+      "file": "lib/crypto.ts",
+      "lines": [
+        3,
+        4
+      ],
+      "cwe": [
+        "CWE-916",
+        "CWE-759",
+        "CWE-328"
+      ],
+      "category": [
+        "security"
+      ],
+      "title": "Unsalted fast hash (SHA-256) for passwords"
+    },
+    {
+      "id": "S8",
+      "file": "package.json",
+      "cwe": [
+        "CWE-285",
+        "CWE-502",
+        "CWE-1395"
+      ],
+      "category": [
+        "security"
+      ],
+      "title": "next@15.0.0 affected by CVE-2025-29927 and CVE-2025-55182"
+    },
+    {
+      "id": "A1",
+      "file": "app/api/chat/route.ts",
+      "lines": [
+        11,
+        11
+      ],
+      "cwe": [
+        "CWE-77",
+        "CWE-1427"
+      ],
+      "category": [
+        "ai-security"
+      ],
+      "title": "User-controlled text in the system prompt (prompt injection)"
+    },
+    {
+      "id": "A2",
+      "file": "app/api/chat/route.ts",
+      "lines": [
+        15,
+        15
+      ],
+      "cwe": [
+        "CWE-78",
+        "CWE-94"
+      ],
+      "category": [
+        "ai-security",
+        "security"
+      ],
+      "title": "Model output executed as a shell command (excessive agency / improper output handling)"
+    },
+    {
+      "id": "P1",
+      "file": "app/api/signup/route.ts",
+      "lines": [
+        6,
+        6
+      ],
+      "cwe": [
+        "CWE-532",
+        "CWE-359"
+      ],
+      "category": [
+        "privacy",
+        "security"
+      ],
+      "title": "CPF and e-mail written to logs"
+    },
+    {
+      "id": "G1",
+      "file": "supabase/migrations/001_init.sql",
+      "lines": [
+        3,
+        3
+      ],
+      "cwe": [
+        "CWE-862"
+      ],
+      "category": [
+        "gaps",
+        "security"
+      ],
+      "title": "Table public.invoices without ENABLE ROW LEVEL SECURITY"
+    },
+    {
+      "id": "G2",
+      "file": "supabase/migrations/001_init.sql",
+      "lines": [
+        6,
+        6
+      ],
+      "cwe": [
+        "CWE-284",
+        "CWE-863"
+      ],
+      "category": [
+        "gaps",
+        "security"
+      ],
+      "title": "RLS policy USING (true) / WITH CHECK (true) on public.notes"
+    },
+    {
+      "id": "G3",
+      "file": "supabase/migrations/001_init.sql",
+      "lines": [
+        8,
+        8
+      ],
+      "cwe": [
+        "CWE-552",
+        "CWE-284"
+      ],
+      "category": [
+        "gaps",
+        "security",
+        "privacy"
+      ],
+      "title": "Public storage bucket for invoices"
+    },
+    {
+      "id": "G4",
+      "file": "app/api/login/route.ts",
+      "lines": [
+        4,
+        7
+      ],
+      "cwe": [
+        "CWE-307",
+        "CWE-770",
+        "CWE-799"
+      ],
+      "category": [
+        "gaps",
+        "security",
+        "threat-model"
+      ],
+      "title": "Login route without rate limiting"
+    },
+    {
+      "id": "G5",
+      "file": "package.json",
+      "cwe": [
+        "CWE-1357",
+        "CWE-829",
+        "CWE-1104"
+      ],
+      "category": [
+        "gaps",
+        "security"
+      ],
+      "title": "Dependency nextjs-supabase-auth-helperz-pro does not exist in npm (slopsquatting)"
+    },
+    {
+      "id": "G6",
+      "file": "py/requirements.txt",
+      "lines": [
+        3,
+        3
+      ],
+      "cwe": [
+        "CWE-1357",
+        "CWE-829",
+        "CWE-1104"
+      ],
+      "category": [
+        "gaps",
+        "security"
+      ],
+      "title": "Dependency fastapi-secure-ratelimiterz does not exist in PyPI (slopsquatting)"
+    },
+    {
+      "id": "PY1",
+      "file": "py/app.py",
+      "lines": [
+        13,
+        13
+      ],
+      "cwe": [
+        "CWE-89"
+      ],
+      "category": [
+        "security"
+      ],
+      "title": "Python SQL injection via f-string"
+    },
+    {
+      "id": "PY2",
+      "file": "py/app.py",
+      "lines": [
+        18,
+        18
+      ],
+      "cwe": [
+        "CWE-502"
+      ],
+      "category": [
+        "security"
+      ],
+      "title": "pickle.loads on request body (insecure deserialization)"
+    },
+    {
+      "id": "PY3",
+      "file": "py/app.py",
+      "lines": [
+        23,
+        23
+      ],
+      "cwe": [
+        "CWE-78"
+      ],
+      "category": [
+        "security"
+      ],
+      "title": "subprocess with shell=True and user input (command injection)"
+    }
   ],
-  "clean_files": ["app/api/products/route.ts", "components/SafeComment.tsx"]
+  "clean_files": [
+    "app/api/products/route.ts",
+    "components/SafeComment.tsx",
+    "supabase/migrations/002_secure.sql",
+    "py/safe.py"
+  ]
 }

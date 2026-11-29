@@ -4,9 +4,9 @@ Every agent ends its report with a fenced block tagged `devsecapp-findings` hold
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `id` | string | yes | Agent prefix + number: `SEC-`, `AI-`, `PRV-`, `TM-`, `CR-`, `CH-`, `TST-`, `UX-` |
+| `id` | string | yes | Agent prefix + number: `SEC-`, `AI-`, `PRV-`, `TM-`, `CR-`, `CH-`, `TST-`, `UX-`, `GAP-` (phase 3b gap checks) |
 | `agent` | string | yes | Agent name without namespace |
-| `category` | enum | yes | `security`, `ai-security`, `privacy`, `threat-model`, `review`, `code-health`, `testing`, `a11y`, `ux` |
+| `category` | enum | yes | `security`, `ai-security`, `privacy`, `threat-model`, `review`, `code-health`, `testing`, `a11y`, `ux`, `gaps` |
 | `severity` | enum | yes | `critical`, `high`, `medium`, `low`, `info` |
 | `title` | string | yes | One line, specific |
 | `file` | string | yes | Path relative to the project root, forward slashes |
@@ -33,6 +33,22 @@ Two findings merge when they share a fingerprint, or when they are in the same f
 [{"id": "SEC-001", "confidence": 92, "verdict": "confirmed", "severity": "critical", "reason": "..."}]
 ```
 A severity in the validation replaces the agent's severity (the original is kept in `original_severity`).
+
+## Gap-check block (`devsecapp-gaps`)
+`security-auditor` (items `rls-missing`, `rls-permissive`, `storage-public`, `rate-limit`, `slopsquatting`) and `ai-security-auditor` (`prompt-injection`, `llm-output`) end with a fenced block tagged `devsecapp-gaps`; the orchestrator writes the merged result to `$RUN/gaps.json` and passes it to `report --gaps`.
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `item` | enum | yes | `rls-missing`, `rls-permissive`, `storage-public`, `rate-limit`, `prompt-injection`, `llm-output`, `slopsquatting` |
+| `status` | enum | yes | `ok` (✅), `partial` (⚠️ partial or not verifiable, e.g. no network / no DB access), `fail` (❌ gap found), `na` (no such surface) |
+| `evidence` | string | yes unless `ok`/`na` | `file:line` list, or the exact read-only query and its result |
+| `fix` | string | yes when `fail`/`partial` | Concrete diff, SQL policy or config change |
+
+```devsecapp-gaps
+[{"item":"rls-missing","status":"fail","evidence":"supabase/migrations/001_init.sql:3 — public.invoices has no ENABLE ROW LEVEL SECURITY","fix":"ALTER TABLE public.invoices ENABLE ROW LEVEL SECURITY; CREATE POLICY own_rows ON public.invoices FOR ALL TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);"},
+ {"item":"slopsquatting","status":"partial","evidence":"no network: 14 direct dependencies not checked against the registry","fix":"rerun with network or check each name on deps.dev"}]
+```
+When the same item appears more than once, the worst status wins (`fail` > `partial` > `ok` > `na`) and evidence is concatenated. Missing items render as ⚠️ "não verificado". Each `fail` also becomes a normal finding with id `GAP-NNN`, `category: "gaps"` and the CWE/OWASP id as `rule` (e.g. `CWE-862`, `CWE-284`, `CWE-552`, `CWE-770`, `OWASP-LLM-2026:LLM01`), so it is validated, scored (dimension "BaaS / Abuso / IA", which caps the overall grade like the security dimensions) and exported to SARIF.
 
 ## Project memory (`.devsecapp/`)
 | File | Versioned? | Purpose |

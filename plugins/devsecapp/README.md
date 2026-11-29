@@ -1,8 +1,15 @@
-# DevSecApp 0.3
+# DevSecApp 0.4
 
 Pacote de **DevSecOps** para projetos web/full-stack. São nove agentes especialistas que você aciona separadamente ou todos de uma vez. A diferença para outros auditores é que o DevSecApp **prova o que diz**: cada achado passa por um validador cego e as correções vêm com um teste que falha antes e passa depois.
 
-Stack principal: **HTML, CSS, JavaScript, TypeScript, Node.js, Next.js, React, SQL** (os agentes se adaptam a outras linguagens do projeto).
+Funciona em **qualquer stack**: JS/TS, Python, Java/Kotlin, C#/.NET, Go, Rust, PHP, Ruby, C/C++, Swift, Dart/Flutter, Elixir, Shell, IaC (Terraform, Dockerfile, Kubernetes, CloudFormation) e mobile (Android/iOS), inclusive repositórios poliglotas e monorepos. A matriz [`stack-matrix.md`](skills/devsec-audit/references/stack-matrix.md) diz, por ecossistema, qual scanner, sink, framework de teste, rate limiter, validador, logger e registry usar.
+
+## O que tem de novo na 0.4
+- **Multi-linguagem de verdade**: detecção da stack por todos os manifestos, SCA nativo + osv-scanner, semgrep/CodeQL por linguagem, sinks por linguagem, IaC (tflint, kube-linter, cfn-lint, hadolint), shellcheck e mobile.
+- **Gap checks obrigatórios** (fase 3b do `/devsec-audit`), cada um com evidência `arquivo:linha` ou query e correção concreta: RLS ausente, RLS permissiva / `service_role` exposta (Supabase e Firebase), storage público, rate limit e DoS (só revisão estática), prompt injection, saída de LLM sem validação / alucinação e **slopsquatting** (dependência que não existe no registry).
+- Relatório com o bloco **"BaaS / Abuse / AI"**: ✅ ok · ⚠️ parcial · ❌ ausente · N/A.
+- Consulta de versões em npm, PyPI, Maven, NuGet, Go, crates.io, Packagist, RubyGems, pub.dev, Hex e deps.dev.
+- Hook de segredos reconhece leitura de env em várias linguagens e bloqueia `service_role` em qualquer prefixo público.
 
 ## O que tem de novo na 0.3
 - **CVEs consultados ao vivo** em toda auditoria: OSV.dev, GitHub Advisory, catálogo KEV da CISA (falhas já exploradas) e EPSS (probabilidade de exploração). Nenhum CVE fica fixo no texto dos agentes.
@@ -96,13 +103,13 @@ Para cada linha, você escolhe:
 Rascunhos e versões beta (por exemplo, o SSDF 1.2 do NIST) aparecem marcados como **não oficiais**. No CI ou sem ninguém para responder, a auditoria segue com as versões atuais e lista as decisões pendentes no topo do relatório. Para desligar: `"freshness_check": "off"` no `.devsecapp/config.json` ou `--no-freshness`.
 
 ## Hook de segredos
-Depois de cada escrita ou edição do Claude, o hook procura chaves de AWS, GitHub, Anthropic, OpenAI, Stripe, Slack, Google, Mercado Pago, chaves privadas, segredos em `NEXT_PUBLIC_*` e senhas fixas no código. Quando o `gitleaks` está instalado, usa ele também. Se achar algo, mostra o trecho mascarado para o Claude corrigir na hora. Também avisa quando um `.env` não está no `.gitignore`.
+Depois de cada escrita ou edição do Claude, o hook procura chaves de AWS, GitHub, Anthropic, OpenAI, Stripe, Slack, Google, Mercado Pago, chaves privadas, segredos e `service_role` em variáveis públicas (`NEXT_PUBLIC_*`, `VITE_*`, `EXPO_PUBLIC_*`, `REACT_APP_*`, `NUXT_PUBLIC_*`, `--dart-define`) e senhas fixas no código. Quando o `gitleaks` está instalado, usa ele também. Se achar algo, mostra o trecho mascarado para o Claude corrigir na hora. Também avisa quando um `.env` não está no `.gitignore`.
 - Falso positivo: adicione `devsecapp:allow-secret` na linha.
 - Desligar: `DEVSECAPP_SECRET_GUARD=off`.
 - Requer `bash` (no Windows, use Git Bash ou WSL).
 
 ## Ferramentas opcionais
-Os agentes usam o que estiver instalado e dizem o que faltou: `semgrep`, `gitleaks`, `trufflehog`, `osv-scanner`, `trivy`, `syft`, `hadolint`, `checkov`, `codeql`, `@axe-core/playwright`, `jscpd`. O relatório usa `python3` (3.8+, só biblioteca padrão).
+Os agentes usam o que estiver instalado e dizem o que faltou: `semgrep`, `gitleaks`, `trufflehog`, `osv-scanner`, `trivy`, `syft`, `hadolint`, `checkov`, `codeql`, `@axe-core/playwright`, `jscpd`, `pip-audit`, `govulncheck`, `cargo-audit`, `bundler-audit`, `dependency-check`, `shellcheck`, `tflint`, `kube-linter`, `cfn-lint`. O relatório usa `python3` (3.8+, só biblioteca padrão).
 
 ## Scorecard
 Ainda sem execuções registradas. Rode `/devsec-eval` localmente no Claude Code (sem CI e sem API paga) e os números de precisão, recall e F1 aparecem aqui e em `evals/results.json`.
@@ -122,4 +129,4 @@ Claude Code:
 Claude.ai / app: aceite o arquivo `devsecapp.plugin` no chat (botão de instalar). Agentes, skills e o hook ficam disponíveis em qualquer projeto.
 
 ---
-Versão 0.3.5 · Licença MIT · [CHANGELOG](CHANGELOG.md)
+Versão 0.4.0 · Licença MIT · [CHANGELOG](CHANGELOG.md)

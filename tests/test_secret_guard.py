@@ -63,6 +63,30 @@ class SecretGuard(unittest.TestCase):
             fh.write(".env\n")
         self.assertEqual(self.hook(".env", "SECRET=abc\n").returncode, 0)
 
+    def test_env_reads_in_other_languages_pass(self):
+        src = ('api_key = os.environ["OPENAI_API_KEY"]\npassword = os.getenv("DB_PASSWORD", "")\n'
+               'String secret = System.getenv("APP_SECRET");\napi_key = ENV["STRIPE_KEY"]\n'
+               'var password = Environment.GetEnvironmentVariable("DB_PASSWORD");\n')
+        r = self.hook("ok.py", src)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_hardcoded_python_secret_blocks(self):
+        r = self.hook("bad.py", 'password = "SuperSecretValue123"\n')
+        self.assertEqual(r.returncode, 2)
+
+    def test_service_role_in_public_prefixes_blocks(self):
+        for line in ("const k = import.meta.env.VITE_SUPABASE_SERVICE_ROLE_KEY;\n",
+                     "const k = process.env.EXPO_PUBLIC_SUPABASE_SERVICE_ROLE_KEY;\n",
+                     "REACT_APP_SERVICE_ROLE_KEY=abcdefghijklmnop1234\n",
+                     "flutter run --dart-define=SUPABASE_SERVICE_ROLE_KEY=$KEY\n"):
+            r = self.hook("pub.ts", line)
+            self.assertEqual(r.returncode, 2, line)
+            self.assertTrue("service_role" in r.stderr or "prefixo público" in r.stderr, r.stderr)
+
+    def test_server_side_service_role_passes(self):
+        r = self.hook("server.ts", "const k = process.env.SUPABASE_SERVICE_ROLE_KEY;\n")
+        self.assertEqual(r.returncode, 0, r.stderr)
+
     def test_disabled_by_env(self):
         self.env["DEVSECAPP_SECRET_GUARD"] = "off"
         self.assertEqual(self.hook("leak.ts", f'"{FAKE_ANTHROPIC}"').returncode, 0)

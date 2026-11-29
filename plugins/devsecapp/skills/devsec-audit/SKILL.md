@@ -1,6 +1,6 @@
 ---
 name: devsec-audit
-description: Runs a full DevSecApp audit — threat model first, then eight specialist agents in parallel (security, AI/LLM security, LGPD privacy, code review, code health, testing, UX/accessibility), a blind validator that scores every finding 0–100 to cut false positives, project memory with baseline and grade history, and a single prioritized report plus SARIF for GitHub. Use when the user asks to "rodar tudo", "auditar o projeto", "auditoria completa", "revisão completa", "full audit", "check everything", or wants more than one DevSecApp agent at once. For a single dimension, delegate to that one agent instead.
+description: Runs a full DevSecApp audit — threat model first, then eight specialist agents in parallel for any language or stack (security, AI/LLM security, LGPD privacy, code review, code health, testing, UX/accessibility), mandatory gap checks (Supabase/Firebase RLS, public storage, rate limit/DoS, prompt injection, unvalidated LLM output, slopsquatting), a blind validator that scores every finding 0–100 to cut false positives, project memory with baseline and grade history, and a single prioritized report plus SARIF for GitHub. Use when the user asks to "rodar tudo", "auditar o projeto", "auditoria completa", "revisão completa", "full audit", "check everything", or wants more than one DevSecApp agent at once. For a single dimension, delegate to that one agent instead.
 ---
 
 # DevSecApp — Full Audit
@@ -37,7 +37,7 @@ Parse from the user's message (Portuguese or English):
 
 ## Phase 0 — Setup and memory
 1. Confirm the target in one line and continue (don't block if the user is away).
-2. Detect stack and versions (`package.json`, lockfile, framework config). Note the git commit (`git rev-parse --short HEAD`) if any.
+2. Detect the stack from **every** manifest listed in `references/stack-matrix.md` (not only `package.json`): `pyproject.toml`/`requirements*.txt`, `pom.xml`/`build.gradle*`, `*.csproj`, `go.mod`, `Cargo.toml`, `composer.json`, `Gemfile`, `CMakeLists.txt`/`vcpkg.json`, `Package.swift`/`Podfile`, `pubspec.yaml`, `mix.exs`, shell scripts, IaC (`*.tf`, `Dockerfile`, Kubernetes/Helm YAML, CloudFormation/CDK), mobile (`AndroidManifest.xml`, `Info.plist`). Search recursively, so polyglot repos and monorepos (`apps/*`, `packages/*`, `services/*`) list one entry per package root. Also flag BaaS usage (Supabase: `supabase/`, `@supabase/*`, `supabase-py`, `supabase_flutter`; Firebase: `firebase.json`, `firestore.rules`) and LLM SDKs (matrix §3). Read versions from lockfiles. Build a **stack summary** — `[{root, language, framework, manifest, lockfile, test_harness, baas, iac, llm_sdks}]` — and pass it, plus the path of `references/stack-matrix.md`, to every agent. Note the git commit (`git rev-parse --short HEAD`) if any.
 3. Create `.devsecapp/` if missing, with `runs/` inside. Read, when present:
    - `config.json` — `{ "threshold": 80, "skip_agents": [], "extra_focus": [] }`
    - `accepted.json` — risk-accepted fingerprints `[{"fingerprint": "...", "reason": "...", "by": "...", "date": "..."}]`
@@ -55,7 +55,7 @@ Run `threat-modeler` first (single agent). Reuse the existing `.devsecapp/threat
 
 ## Phase 2 — Specialists in parallel
 Spawn all phase-2 agents in the **same turn**, one Agent call each. Each prompt contains:
-- the exact target (paths, diff range or PR) and the stack summary;
+- the exact target (paths, diff range or PR), the stack summary and the path `$PLUGIN/skills/devsec-audit/references/stack-matrix.md` ("use the tools, sinks and conventions of each detected ecosystem");
 - its slice of the focus list and the path of the threat model;
 - "Follow your methodology. End with your `devsecapp-findings` JSON block. Skip fingerprints in `.devsecapp/accepted.json`.";
 - for `security-auditor` and `ai-security-auditor`: confirmation that the target is the user's own or authorized project.
@@ -73,6 +73,23 @@ python3 "$PLUGIN/scripts/devsec_report.py" merge --findings "$RUN/raw.json" --ou
 
 If an agent's block is missing or invalid JSON, re-ask that agent once for only the block.
 
+## Phase 3b — Gap checks (BaaS, abuse controls & AI)
+Mandatory on every full run (also with `--quick`). Seven items that specialist agents tend to miss. Give `security-auditor` items 1–4 and 7 and `ai-security-auditor` items 5–6 in their phase-2 prompts ("return a `devsecapp-gaps` block"); here, merge their blocks with `python3 "$PLUGIN/scripts/devsec_report.py" extract "$RUN"/agents/*.md --out /dev/null --gaps-out "$RUN/gaps.json"` (worst status per item wins) and fill any item they did not cover yourself. Every item ends with a status and, for anything other than ✅/N/A, **evidence** (`file:line`, or the exact query and its result) and a **concrete fix** (diff, SQL or config). Findings that come out of these checks also go into the normal `devsecapp-findings` with id prefix `GAP-` (schema in `references/finding-schema.md`).
+
+1. **RLS missing (CWE-862)** — list every table in exposed schemas (`public`, `storage`, and any in `supabase/config.toml` `[api].schemas`) from `migrations/`, `supabase/migrations/`, `schema.sql`, Prisma/Alembic/Flyway/EF migrations. Each needs `ALTER TABLE … ENABLE ROW LEVEL SECURITY`. If the user authorized **read-only** access to the database, also run `select schemaname, tablename, rowsecurity from pg_tables where schemaname in ('public','storage');` and the `pg_policies` query from the matrix: `rowsecurity = false` on an exposed table is 🔴 critical. A table with RLS on and **no policies** means "deny all" — check whether the app "fixed" it by switching to the `service_role` key, and report that.
+2. **Permissive RLS (CWE-284)** — `USING (true)` / `WITH CHECK (true)`; policies `TO anon` (or `public`) on sensitive tables; `INSERT`/`UPDATE` policies without `WITH CHECK`; policies that trust user-editable columns (`role`, `is_admin`, `org_id` the user can update) or `auth.jwt() -> 'user_metadata'` (editable by the user). Expected: `auth.uid() = user_id` or membership in a table only the server writes (or `app_metadata`). `service_role` key in client code or in public env (`NEXT_PUBLIC_*`, `VITE_*`, `EXPO_PUBLIC_*`, `REACT_APP_*`, `NUXT_PUBLIC_*`, `PUBLIC_*`, `--dart-define`, `BuildConfig`, `Info.plist`, any mobile bundle) is 🔴. Same check for Firebase: `firestore.rules` / `storage.rules` / `database.rules.json` with `allow read, write: if true` or auth-only rules on per-user data.
+3. **Public storage (CWE-552)** — Supabase buckets with `public = true` (migrations, `config.toml`, or `select id, name, public from storage.buckets`) and the policies on `storage.objects`; S3/GCS/Azure in IaC or policy JSON: `"Principal": "*"`, `public-read`, `allUsers`, BlockPublicAccess disabled, anonymous containers. Private files (documents, notas fiscais, contracts, avatars with PII) must be served by short-lived signed URLs, not public URLs. Upload paths must be scoped per user (`{auth.uid()}/…`) and enforced by the storage policy.
+4. **Rate limit & DDoS (CWE-770 / CWE-799)** — for each entry point (login, signup, password reset, OTP/magic link, search, AI/LLM routes, webhooks, upload, export) find the limiter (matrix §1/§4: middleware, `@upstash/ratelimit`, `express-rate-limit`, slowapi, django-ratelimit, bucket4j, ASP.NET `RateLimiter`, `x/time/rate`, rack-attack, Laravel `throttle`, tower/governor, WAF/edge rule, Supabase Auth rate limits). Also: request bodies without size limit, list endpoints without pagination/`LIMIT`, expensive queries without timeout, uploads without size/type limit, LLM routes without per-user quota or `max_tokens` (cost DoS). **Static review only — never run load tests or floods.**
+5. **Prompt injection (OWASP LLM01)** — trace untrusted input (user text, fetched pages, uploads, RAG documents, e-mails, tool results) to each prompt with `file:line`; concatenation into system instructions without separation; tools/function calling with side effects (DB, e-mail, payment, shell, fetch) without server-side authZ and confirmation; secrets or other users' data in the context. Fix: separate system/user roles and delimit data, least-privilege tools, authZ inside the tool handler (not in the prompt), human confirmation for destructive actions.
+6. **Unvalidated LLM output / hallucination (OWASP LLM05, LLM09)** — output used in HTML (`dangerouslySetInnerHTML`, `v-html`, `|safe`, `html_safe`, `Html.Raw`, markdown→HTML without sanitizer), in SQL/shell/`eval`, in redirects/URLs, as JSON without a schema (zod, JSON Schema, pydantic, serde, Bean Validation…), or driving business decisions (prices, permissions, medical/legal answers) without deterministic checks or human review.
+7. **Slopsquatting** — every **direct** dependency in every manifest exists in its registry (matrix §1 last column, or deps.dev), has a real history, and is not a typo or invented name. Flag: very recent first publication, few downloads/versions, no source repository, install scripts. Without network → ⚠️ "not verified".
+
+Status per item: ✅ ok · ⚠️ partial / not verifiable · ❌ missing (gap found) · N/A (no such surface — say why, e.g. "no Supabase/Firebase/DB migrations found"). Write the block to `$RUN/gaps.json`:
+```json
+[{"item": "rls-missing", "status": "fail", "evidence": "supabase/migrations/001_init.sql:3 — table invoices without ENABLE ROW LEVEL SECURITY", "fix": "ALTER TABLE public.invoices ENABLE ROW LEVEL SECURITY; CREATE POLICY ... USING (auth.uid() = user_id);"}]
+```
+Item keys: `rls-missing`, `rls-permissive`, `storage-public`, `rate-limit`, `prompt-injection`, `llm-output`, `slopsquatting`. Status values: `ok`, `partial`, `fail`, `na`.
+
 ## Phase 4 — Blind validation (unless `--no-validate`)
 1. From `$RUN/findings.json`, strip the reasoning fields so the validator sees only `id, category, severity, title, file, line, end_line, rule, refs, failure_scenario`.
 2. Split into batches of at most 15 and spawn one `finding-validator` per batch **in parallel**. Do not include any agent's report text in these prompts.
@@ -89,8 +106,9 @@ P="$PLUGIN/scripts/devsec_report.py"
 python3 "$P" baseline --findings "$RUN/findings.json" --dir .devsecapp --update --summary-out "$RUN/baseline-summary.json"
 python3 "$P" score --findings "$RUN/findings.json" --dir .devsecapp --agents <comma list of agents that ran> --threshold <T> --out "$RUN/score.json"
 python3 "$P" sarif --findings "$RUN/findings.json" --threshold <T> --out "$RUN/results.sarif"
-python3 "$P" report --findings "$RUN/findings.json" --score "$RUN/score.json" --baseline-summary "$RUN/baseline-summary.json" --target "<name>" --threshold <T> --out "$RUN/report.md"
+python3 "$P" report --findings "$RUN/findings.json" --score "$RUN/score.json" --baseline-summary "$RUN/baseline-summary.json" --gaps "$RUN/gaps.json" --target "<name>" --threshold <T> --out "$RUN/report.md"
 ```
+The report **must** contain the block **"BaaS / Abuse / AI"** with one row per gap-check item (✅ ok · ⚠️ parcial · ❌ ausente · N/A), its evidence and fix. If `gaps.json` is missing, the script still renders the block with every item as ⚠️ "não verificado" — never omit it.
 Then prepend to `report.md` the **versions in effect** (with any version the user chose not to adopt and how long it has been available, from `$RUN/freshness.md`) and an **executive summary you write**: overall health in 1–2 lines, the top 3 things to fix first, the recommended order of work, and anything an agent could not verify (missing tools, no dev server, no authorized host for DAST). Append the threat-model diagram.
 
 Grading rules (implemented in the script): each dimension starts at 100 and loses 25/10/4/1 per open critical/high/medium/low finding at or above the threshold; A ≥ 90, B ≥ 75, C ≥ 60, D ≥ 40, E below. The overall grade is capped by the weakest security dimension, by D when any critical is open and by C when any high is open.

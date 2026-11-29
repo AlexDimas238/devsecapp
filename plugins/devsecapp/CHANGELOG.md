@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.4.0 — 2026-11-29
+### Multi-linguagem
+- Nova matriz `skills/devsec-audit/references/stack-matrix.md`: manifesto/lockfile, SCA nativo + osv-scanner, packs do semgrep e linguagem do CodeQL, sinks perigosos, frameworks de teste, lint/tipos, rate limiter, validador de schema, logger, prefixos de env públicos e registry por ecossistema (JS/TS, Python, Java/Kotlin, C#/.NET, Go, Rust, PHP, Ruby, C/C++, Swift, Dart/Flutter, Elixir, Shell, Terraform, Dockerfile, Kubernetes, CloudFormation, Android, iOS), BaaS e SDKs de LLM por linguagem.
+- `/devsec-audit` detecta a stack por todos os manifestos (poliglota/monorepo, Supabase/Firebase, IaC, mobile) e passa o resumo e a matriz a todos os agentes.
+- Agentes agnósticos de linguagem: SCA/semgrep/CodeQL por ecossistema, sinks por linguagem, IaC (tflint, kube-linter, cfn-lint, hadolint), shellcheck, mobile (AndroidManifest exported/cleartext, ATS), harness de teste por linguagem, UX mobile/desktop nativo, loggers de todas as linguagens, validador conferindo o lockfile do ecossistema certo.
+- `/devsec-fix` e `/devsec-freshness` com SCA e atualização nativos por ecossistema.
+### Gap checks (fase 3b)
+- Sete verificações obrigatórias com evidência e correção: RLS ausente, RLS permissiva / `service_role` exposta, storage público, rate limit e DoS (só revisão estática), prompt injection, saída de LLM sem validação / alucinação (LLM05, LLM09) e slopsquatting.
+- Bloco `devsecapp-gaps`, prefixo `GAP-`, categoria/dimensão `gaps` ("BaaS / Abuso / IA") que limita a nota geral como as de segurança.
+- Relatório sempre com o bloco "BaaS / Abuse / AI" (✅ ok · ⚠️ parcial · ❌ ausente · N/A).
+### Script e hook
+- `devsec_report.py`: `extract --gaps-out`, `report --gaps` e novo subcomando `releases` (pypi, maven, nuget, go, cargo, packagist, rubygems, pub, hex e deps.dev); `npm-releases` mantido.
+- `secret-guard.sh`: aceita `os.environ`, `getenv`, `System.getenv`, `ENV[`, `Environment.GetEnvironmentVariable`, `env::var` como leitura segura; bloqueia `service_role` em `VITE_`, `EXPO_PUBLIC_`, `REACT_APP_`, `NUXT_PUBLIC_`, `GATSBY_`, `PUBLIC_` e `--dart-define`.
+- `knowledge.json`: pip-audit, govulncheck, cargo-audit, bundler-audit, dependency-check, shellcheck, tflint, kube-linter e a fonte deps.dev.
+### Benchmark
+- `evals/seeded` v2: migrations Supabase (RLS desligado, `USING (true)`, bucket público e um arquivo seguro de controle), login sem rate limit, dependências inexistentes em npm e PyPI e mini app FastAPI (SQLi, pickle, shell) com arquivo limpo.
+
 ## 0.3.5 — 2026-11-28
 - /devsec-eval: opção explícita 'pular' na confirmação
 

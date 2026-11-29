@@ -8,7 +8,7 @@
       "name": "devsecapp",
       "source": "./devsecapp",
       "description": "DevSecOps agents with threat modeling, AI/LLM security, LGPD privacy, blind validation, proven fixes and SARIF.",
-      "version": "0.3.5"
+      "version": "0.4.0"
     }
   ]
 }
