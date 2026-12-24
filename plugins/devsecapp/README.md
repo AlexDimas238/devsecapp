@@ -34,8 +34,8 @@ Os comandos antigos (`/devsec-audit`, `/devsec-fix`, `/devsec-ci`, `/devsec-fres
 
 | Onde está | Commit, push e PR |
 |---|---|
-| `main` (ou outra branch protegida) | só com a sua permissão |
-| Qualquer outra branch | automático |
+| `main` (ou outra branch protegida) | não faz ali: cria uma branch de trabalho e segue nela |
+| Branch de trabalho | automático |
 | Merge, force push, tag, release | sempre pergunta |
 
 Para perguntar sempre, use `"git": "ask"` em `.devsecapp/config.json`. Detalhes em [`git-policy.md`](references/git-policy.md).

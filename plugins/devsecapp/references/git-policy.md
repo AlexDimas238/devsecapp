@@ -15,13 +15,20 @@ Protected branches: the default branch, plus `main`, `master`, `production` and 
 | Situation | Commit, push, PR |
 |---|---|
 | No repository | Say so and offer to create one. Do not run `git init` without a yes. |
-| Protected branch or detached HEAD | **Ask first**, every time. Recommend creating a branch; creating a local branch needs no permission when the tree is clean. |
-| Any other branch | Allowed without asking: commit, push that branch and open or update its PR. |
+| Protected branch or detached HEAD | Never commit or push here. **Create a work branch first**, without asking, then follow the next row. |
+| Work branch | Allowed without asking: commit, push that branch and open or update its PR. |
 
-`"git": "ask"` in `.devsecapp/config.json` makes every branch behave like a protected one. An instruction from the user or the repository's own rules wins over this table.
+### Creating the work branch
+- Do it before the first change: `git switch -c <name>`. Follow the naming the repository already uses (`git branch -a`); otherwise `<type>/<short-topic>`, such as `feat/filtro-data` or `fix/login-cpf`.
+- If the remote is reachable, run `git fetch` first. When the local protected branch is only behind, start from its updated remote version; when it has commits of its own, start from the current commit and tell the user.
+- Uncommitted changes that were already there come along to the new branch. Do not stash, discard or commit them; if they touch the same files as this task, ask how to proceed.
+- If the current branch is a work branch for a different subject, create another one from the protected branch instead of mixing subjects.
+- Tell the user the branch name in one line.
+
+`"git": "ask"` in `.devsecapp/config.json` asks before each commit, push and PR on every branch. An instruction from the user or the repository's own rules wins over this table.
 
 ## 3. Always ask, on any branch
-Merging a PR, pushing to a protected branch by any path (`HEAD:main` included), force push, rewriting published history, deleting branches, creating tags or releases, changing repository settings, and pushing a branch that deploys to production.
+Committing on a protected branch, merging a PR, pushing to a protected branch by any path (`HEAD:main` included), force push, rewriting published history, deleting branches, creating tags or releases, changing repository settings, and pushing a branch that deploys to production.
 
 ## 4. How to commit
 - Only files of this task, added by name. Never sweep in changes that were already in the tree.

@@ -74,7 +74,7 @@ Resultados do `/devsec-eval`, executado localmente no Claude Code (não roda em 
 _Ainda sem execução publicada. O benchmark e o gabarito estão em [`plugins/devsecapp/evals/seeded`](plugins/devsecapp/evals/seeded); qualquer pessoa pode reproduzir._
 
 ## Segurança e escopo
-- Fora da branch principal, o DevSecApp faz commit, push e PR sozinho. Na principal, pede permissão. Merge sempre pede confirmação. Para perguntar sempre: `"git": "ask"` em `.devsecapp/config.json`.
+- O DevSecApp não trabalha na branch principal: cria uma branch e nela faz commit, push e PR sozinho. Merge sempre pede confirmação. Para perguntar sempre: `"git": "ask"` em `.devsecapp/config.json`.
 - Os agentes de segurança são **defensivos**: só analisam código seu ou com autorização explícita, e não geram exploits nem ferramentas de ataque.
 - DAST só roda contra um host que você declarar como seu.
 - Os hooks de segredos e de código de risco rodam na sua máquina, só leem o que acabou de ser escrito e não enviam nada para fora.

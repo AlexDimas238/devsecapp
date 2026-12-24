@@ -5,7 +5,7 @@
 - Nova skill `/devsec`: entende o pedido em linguagem comum e aciona o roteiro, a skill ou o agente certo. Sem pedido, analisa o projeto e sugere o próximo passo.
 - 16 roteiros carregados sob demanda: plan, system, build, debug, architecture, debt, simplify, prototype, design, release, incident, docs, status, context, handoff e teach.
 - `coding_mode` em `.devsecapp/config.json`: `guide` (o usuário digita) ou `write` (o assistente edita). Vale também para o `/devsec-fix`.
-- Política de Git (`references/git-policy.md`): na branch principal, commit e push só com permissão; nas demais, commit, push e PR automáticos; merge, force push e tags sempre com confirmação. `"git": "ask"` pergunta sempre.
+- Política de Git (`references/git-policy.md`): na branch principal, cria uma branch de trabalho antes de mudar arquivos; nela, commit, push e PR automáticos; merge, force push e tags sempre com confirmação. `"git": "ask"` pergunta sempre.
 ### Agentes
 - `code-reviewer`: revisão em dois eixos, qualidade e especificação, com as regras `spec-missing`, `spec-mismatch` e `spec-extra`, e lista de sinais de manutenção difícil.
 - `code-analyzer`: avaliação de profundidade dos módulos e teste da remoção.

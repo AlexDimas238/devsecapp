@@ -15,7 +15,7 @@ Turn findings into **verified** fixes. Nothing is reported as fixed unless a tes
 - Load each finding's full JSON. If no run exists, ask the user to run `/devsec-audit` first or to describe the bug.
 
 ## Safety rules
-- Work on a branch: if the working tree is on the default branch, create `devsecapp/fix-<id>` (ask first if the tree has uncommitted changes). Then follow `$PLUGIN/references/git-policy.md`: outside the main branch, commit, push and open or update the PR after the fix is proven; on the main branch, ask first; never merge without a yes.
+- Work on a branch: if the working tree is on the default branch, create `devsecapp/fix-<id>`. Then follow `$PLUGIN/references/git-policy.md`: on the work branch, commit, push and open or update the PR after the fix is proven; never commit on the main branch; never merge without a yes.
 - If `.devsecapp/config.json` has `"coding_mode": "guide"`, do not edit source files: give the exact change and its explanation, wait for the user to type it, then verify it. Tests may still be written by `system-tester` if the user agrees.
 - Keep each fix minimal and scoped to its finding. No drive-by refactors.
 - Regression tests assert the **secure/correct behavior**; they never contain exploit payloads beyond the minimum input needed to exercise the path.
