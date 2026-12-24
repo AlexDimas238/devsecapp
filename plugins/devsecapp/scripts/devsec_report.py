@@ -29,6 +29,9 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import safe_files  # noqa: E402
+
 VERSION = "0.5.0"
 SEVERITIES = ["critical", "high", "medium", "low", "info"]
 SEV_RANK = {s: i for i, s in enumerate(SEVERITIES)}
@@ -76,10 +79,18 @@ def _dump(obj, path):
         json.dump(obj, sys.stdout, ensure_ascii=False, indent=2)
         sys.stdout.write("\n")
         return
-    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as fh:
-        json.dump(obj, fh, ensure_ascii=False, indent=2)
-        fh.write("\n")
+    _write(path, json.dumps(obj, ensure_ascii=False, indent=2) + "\n")
+
+
+def _write(path, text):
+    """Write without following links inside the project."""
+    if path.startswith("/dev/") or path == os.devnull:
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        return
+    full = os.path.abspath(path)
+    inside = full.startswith(os.getcwd() + os.sep)
+    safe_files.write_text(full, os.getcwd() if inside else os.path.dirname(full), text)
 
 
 def _now():
@@ -435,9 +446,7 @@ def cmd_report(a):
     if a.out in (None, "-"):
         sys.stdout.write(text)
     else:
-        os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
-        with open(a.out, "w", encoding="utf-8") as fh:
-            fh.write(text)
+        _write(a.out, text)
     print(f"report: {len(main)} findings, {len(review)} for review, {len(refuted)} refuted", file=sys.stderr)
 
 
@@ -602,8 +611,7 @@ def cmd_freshness(a):
             sit = "decisão: " + r["decision"] if r["decision"] else ("aguarda aprovação" if r["needs_approval"] else "—")
             behind = r["versions_behind"] if r["versions_behind"] is not None else "—"
             L.append(f"| {r['name']} | {r['in_use']} | {new} | {when} | {behind} | {r['cadence']} | {r['releases_last_12_months']} | {r['maintenance']} | {sit} |")
-        with open(a.markdown, "w", encoding="utf-8") as fh:
-            fh.write("\n".join(L) + "\n" if rows else "Nenhuma versão nova encontrada.\n")
+        _write(a.markdown, "\n".join(L) + "\n" if rows else "Nenhuma versão nova encontrada.\n")
     print(f"{sum(r['outdated'] for r in res)} outdated, {sum(bool(r['draft_available']) for r in res)} drafts, "
           f"{sum(r['needs_approval'] for r in res)} need approval, {sum(r['verification_stale'] for r in res)} stale checks", file=sys.stderr)
 

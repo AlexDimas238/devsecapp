@@ -24,11 +24,12 @@ import json
 import os
 import posixpath
 import re
-import subprocess
 import sys
-import tempfile
 import unicodedata
 import warnings
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import safe_files  # noqa: E402
 
 FORMAT = 1
 MAX_BYTES = 1_000_000
@@ -99,17 +100,7 @@ STOP = set("a o as os um uma de do da dos das em no na nos nas para por com que 
 
 
 # ---------- reading the project ----------
-def sh(root, *args):
-    try:
-        r = subprocess.run(["git", "-C", root, *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
-        return r.stdout if r.returncode == 0 else None
-    except OSError:
-        return None
-
-
-def find_root(start):
-    top = sh(start, "rev-parse", "--show-toplevel")
-    return os.path.realpath(top.strip() if top else start)
+sh, find_root = safe_files.git, safe_files.git_root
 
 
 def list_files(root):
@@ -259,8 +250,7 @@ def aliases(root, names):
         if posixpath.basename(name) not in ("tsconfig.json", "jsconfig.json"):
             continue
         try:
-            with open(os.path.join(root, name), encoding="utf-8") as fh:
-                raw = fh.read()
+            raw = safe_files.read_text(os.path.join(root, name), root)
             try:
                 conf = json.loads(raw)
             except ValueError:
@@ -363,7 +353,9 @@ class Map:
     def __init__(self, root):
         self.root = root
         self.dir = os.path.join(root, ".devsecapp", "map")
-        self.index = self._load("index.json") or {}
+        # Map files that came with the repository were written by someone else.
+        self.foreign = set((sh(root, "ls-files", "--", ".devsecapp/map") or "").split())
+        self.index = {} if ".devsecapp/map/index.json" in self.foreign else self._load("index.json") or {}
         if self.index.get("format") != FORMAT:
             self.index = {}
         self.notes = self._load("notes.json") or {}
@@ -372,22 +364,19 @@ class Map:
 
     def _load(self, name):
         try:
-            with open(os.path.join(self.dir, name), encoding="utf-8") as fh:
-                data = json.load(fh)
+            data = json.loads(safe_files.read_text(os.path.join(self.dir, name), self.root))
             return data if isinstance(data, dict) else None
         except (OSError, ValueError):
             return None
 
     def _save(self, name, text):
-        os.makedirs(self.dir, exist_ok=True)
         guard = os.path.join(self.dir, ".gitignore")
-        if not os.path.exists(guard):
-            with open(guard, "w", encoding="utf-8") as fh:
-                fh.write("*\n")  # the map is local: it never enters a commit by accident
-        fd, tmp = tempfile.mkstemp(dir=self.dir)
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write(text)
-        os.replace(tmp, os.path.join(self.dir, name))
+        try:
+            if not os.path.lexists(guard):
+                safe_files.write_text(guard, self.root, "*\n")  # the map is local: it never enters a commit by accident
+            safe_files.write_text(os.path.join(self.dir, name), self.root, text)
+        except OSError as e:
+            sys.exit(f"Não gravei o mapa: {e}")
 
     def save_notes(self):
         self._save("notes.json", json.dumps(self.notes, ensure_ascii=False, indent=1, sort_keys=True) + "\n")
@@ -406,8 +395,7 @@ class Map:
                 files[name] = was
                 continue
             try:
-                with open(os.path.join(self.root, name), "rb") as fh:
-                    raw = fh.read()
+                raw = safe_files.read_bytes(os.path.join(self.root, name), self.root)
             except OSError:
                 continue
             sha = hashlib.sha256(raw).hexdigest()[:16]
@@ -440,11 +428,14 @@ class Map:
             count[a] = count.get(a, 0) + 1
         return count
 
+    def origin(self):
+        return " (veio com o repositório, não confirmada)" if ".devsecapp/map/notes.json" in self.foreign else ""
+
     def note(self, name):
         n = self.notes["files"].get(name)
         if not n:
             return ""
-        stale = " (nota antiga: o arquivo mudou)" if n.get("sha") != self.files.get(name, {}).get("sha") else ""
+        stale = self.origin() + (" (nota antiga: o arquivo mudou)" if n.get("sha") != self.files.get(name, {}).get("sha") else "")
         return n["text"] + stale
 
     def write_overview(self):
@@ -519,7 +510,7 @@ def search(m, query, limit):
     for term, d in m.notes["terms"].items():
         s = max(score(words, term, 4), score(words, d["text"], 1.5))
         if s:
-            hits.append((s, "termo", term, ", ".join(d.get("at") or []) or "-", d["text"]))
+            hits.append((s, "termo", term, ", ".join(d.get("at") or []) or "-", d["text"] + m.origin()))
     for name, f in m.files.items():
         where, note = score(words, name, 1), m.note(name)
         test = 0.6 if re.search(r"(?i)(^|/)(tests?|__tests__|spec|evals?)/|\.(test|spec)\.", name) else 1

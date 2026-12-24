@@ -26,6 +26,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import safe_files  # noqa: E402
+
 SKIP = {".git", "node_modules", "vendor", ".venv", "venv", "dist", "build", ".next", "target", "__pycache__", ".devsecapp"}
 OSV_NAME = {"npm": "npm", "pypi": "PyPI", "go": "Go", "cargo": "crates.io", "packagist": "Packagist",
             "rubygems": "RubyGems", "pub": "Pub", "maven": "Maven", "nuget": "NuGet", "hex": "Hex"}
@@ -101,9 +104,11 @@ def in_range(v, spec):
 
 
 # ---------- inventory ----------
+ROOT = [os.sep]  # project being read; set by Inventory
+
+
 def read(path):
-    with open(path, encoding="utf-8-sig", errors="replace") as fh:
-        return fh.read()
+    return safe_files.read_text(path, ROOT[0])
 
 
 def python_direct(conf):
@@ -142,8 +147,9 @@ def walk(root):
 
 class Inventory:
     def __init__(self, root, exclude=()):
+        ROOT[0] = root
         self.root, self.pkgs, self.runtimes = root, {}, []
-        self.exclude, self.scopes, self.mirror = [x for x in exclude if x], set(), False
+        self.exclude, self.registries, self.hidden = [x for x in exclude if x], [], set()
         self.exclude += [p.strip() + "*" for p in os.environ.get("GOPRIVATE", "").split(",") if p.strip()]
         try:
             self.exclude += list(json.loads(read(os.path.join(root, ".devsecapp", "config.json"))).get("private_packages") or [])
@@ -154,8 +160,11 @@ class Inventory:
     def add(self, eco, name, version, where, direct=False, dev=False, via=None):
         if not version or not re.match(r"[vV]?\d", str(version)):
             return
-        if any(fnmatch.fnmatch(name, x) for x in self.exclude) or (eco == "npm" and (self.mirror or name.split("/")[0] in self.scopes)):
+        near = os.path.dirname(where) + "/"
+        if any(fnmatch.fnmatch(name, x) for x in self.exclude) or (eco == "npm" and any(
+                (not folder or near.startswith(folder + "/")) and (mirror or name.split("/")[0] in scopes) for folder, scopes, mirror in self.registries)):
             self.private += 1
+            self.hidden.add(name)
             return
         if eco == "rubygems":  # 1.13.0-x86_64-linux is release 1.13.0 built for one platform
             version = re.sub(r"-(?:x86|x64|x32|arm|aarch|java|jruby|universal|mswin|mingw|musl).*$", "", str(version))
@@ -239,16 +248,21 @@ class Inventory:
         have = set(names)
         for name in names:  # private registries must be known before any package is read
             if os.path.basename(name) in (".npmrc", ".yarnrc.yml", ".yarnrc"):
-                text = read(os.path.join(self.root, name))
+                try:
+                    text = read(os.path.join(self.root, name))
+                except OSError as e:
+                    self.unread.append(f"{name}: {e}")
+                    continue
+                scopes = set()
                 for scope, url in re.findall(r"(?m)^\s*\"?(@[\w.-]+):registry\"?\s*[=\s]\s*\"?([^\s\"]+)", text):
-                    self.scopes |= set() if url.rstrip("/") + "/" in PUBLIC_NPM else {scope}
+                    scopes |= set() if url.rstrip("/") + "/" in PUBLIC_NPM else {scope}
                 block = re.search(r"(?ms)^npmScopes:\s*\n((?:[ \t]+[^\n]*\n?)+)", text)
                 for scope, body in re.findall(r"(?m)^  \"?@?([\w.-]+)\"?:[ \t]*\n((?:    [^\n]*\n?)+)", block[1] if block else ""):
                     url = re.search(r"npmRegistryServer:\s*\"?([^\s\"]+)", body)
                     if url and url[1].rstrip("/") + "/" not in PUBLIC_NPM:
-                        self.scopes.add("@" + scope)
+                        scopes.add("@" + scope)
                 url = re.search(r"(?m)^(?:registry\s*[=\s]|npmRegistryServer:)\s*\"?([^\s\"]+)", text)
-                self.mirror |= bool(url) and url[1].rstrip("/") + "/" not in PUBLIC_NPM
+                self.registries.append((os.path.dirname(name), scopes, bool(url) and url[1].rstrip("/") + "/" not in PUBLIC_NPM))
         for name in names:
             base, folder = os.path.basename(name), os.path.dirname(name)
             path, join = os.path.join(self.root, name), lambda f: f"{folder}/{f}" if folder else f
@@ -634,7 +648,7 @@ def eol_text(c, today):
 def check(root, recent, offline, today, exclude=()):
     inv = Inventory(root, exclude).scan()
     pkgs = list(inv.pkgs.values())
-    result = {"date": today.isoformat(), "packages": len(pkgs), "direct": sum(p["direct"] for p in pkgs), "private_skipped": inv.private,
+    result = {"date": today.isoformat(), "packages": len(pkgs), "direct": sum(p["direct"] for p in pkgs), "private_skipped": inv.private, "hidden": sorted(inv.hidden),
               "unlocked": inv.unlocked, "unread": inv.unread, "vulnerable": [], "outdated": [], "runtimes": [], "unchecked": 0,
               "sources_failed": {}, "offline": offline, "ecosystems": sorted({p["eco"] for p in pkgs})}
     if offline:
@@ -768,7 +782,10 @@ def markdown(r, recent, top=None):
     warn += [f"Versões exatas incompletas (sem lockfile ou formato não lido), NÃO verificado por inteiro: {f}." for f in r["unlocked"]]
     warn += [f"Não foi possível ler {f}." for f in r["unread"]]
     if r["private_skipped"]:
-        warn.append(f"{r['private_skipped']} pacote(s) de registro privado, git ou pasta local ficaram de fora e não foram enviados.")
+        warn.append(f"{r['private_skipped']} pacote(s) de registro privado, git ou pasta local ficaram de fora e não foram enviados nem verificados.")
+    if r["hidden"]:
+        names = ", ".join(f"`{n}`" for n in r["hidden"][:15]) + (" e outros" if len(r["hidden"]) > 15 else "")
+        warn.append(f"Ocultos por configuração (.npmrc, .yarnrc, private_packages ou --exclude): {names}. Confirme que são mesmo privados.")
     out += ["## Avisos", ""] + [f"- {w}" for w in warn] + [""] if warn else []
     if r["vulnerable"]:
         out += ["## Falhas conhecidas", "", "| Prioridade | Pacote | Em uso | Corrige em | Falhas | Mais grave |", "|---|---|---|---|---|---|"]
@@ -812,11 +829,12 @@ def main():
     root = os.path.realpath(a.root)
     result = check(root, a.recent, a.offline, dt.date.today(), a.exclude)
     folder = os.path.join(root, ".devsecapp", "stack")
-    os.makedirs(folder, exist_ok=True)
     text = markdown(result, a.recent)
     for name, body in ((".gitignore", "*\n"), ("stack.json", json.dumps(result, ensure_ascii=False, indent=1) + "\n"), ("STACK.md", text)):
-        with open(os.path.join(folder, name), "w", encoding="utf-8") as fh:
-            fh.write(body)
+        try:
+            safe_files.write_text(os.path.join(folder, name), root, body)
+        except OSError as e:
+            sys.exit(f"Não gravei o resultado: {e}")
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     print(json.dumps(result, ensure_ascii=False) if a.json else markdown(result, a.recent, max(1, a.top)))

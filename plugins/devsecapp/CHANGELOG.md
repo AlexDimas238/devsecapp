@@ -26,6 +26,11 @@
 - `code-reviewer`: revisão em dois eixos, qualidade e especificação, com as regras `spec-missing`, `spec-mismatch` e `spec-extra`, e lista de sinais de manutenção difícil.
 - `code-analyzer`: avaliação de profundidade dos módulos e teste da remoção.
 - `system-tester`: critérios de teste que vale manter e cobertura por tipo de componente.
+### Projetos de terceiros
+- `scripts/safe_files.py`: os scripts não seguem links dentro do projeto, não gravam fora dele, não travam em arquivos especiais e recusam configuração do Git que desloca a pasta de trabalho.
+- `.npmrc` e `.yarnrc` valem só para a própria pasta, e o relatório mostra o nome dos pacotes que a configuração ocultou.
+- Notas do mapa que vieram no repositório aparecem como não confirmadas.
+- `security-auditor` e `/devsec-audit`: em código de terceiros, só leitura, sem testes nem ferramentas do projeto.
 ### Hooks e pre-commit
 - Novo `risk-guard.py`: 13 regras de código de risco, local, sem rede e sem modelo.
 - O pre-commit do `/devsec-ci` passa a avisar sobre código de risco, inclusive o digitado à mão (`DEVSECAPP_RISK_STRICT=1` bloqueia).
