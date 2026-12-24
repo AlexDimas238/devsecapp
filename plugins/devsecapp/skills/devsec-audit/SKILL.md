@@ -12,6 +12,7 @@ Plugin agents are namespaced. Use `devsecapp:<name>` as `subagent_type`; if that
 
 | Phase | Agent | Dimension |
 |---|---|---|
+| 0 | `scout` (one per package root in a monorepo) | stack summary, entry points |
 | 1 | `threat-modeler` | threat-model |
 | 2 | `security-auditor` | security |
 | 2 | `ai-security-auditor` | ai-security |
@@ -39,16 +40,16 @@ Parse from the user's message (Portuguese or English):
 1. Confirm the target in one line and continue (don't block if the user is away).
 2. Detect the stack from **every** manifest listed in `references/stack-matrix.md` (not only `package.json`): `pyproject.toml`/`requirements*.txt`, `pom.xml`/`build.gradle*`, `*.csproj`, `go.mod`, `Cargo.toml`, `composer.json`, `Gemfile`, `CMakeLists.txt`/`vcpkg.json`, `Package.swift`/`Podfile`, `pubspec.yaml`, `mix.exs`, shell scripts, IaC (`*.tf`, `Dockerfile`, Kubernetes/Helm YAML, CloudFormation/CDK), mobile (`AndroidManifest.xml`, `Info.plist`). Search recursively, so polyglot repos and monorepos (`apps/*`, `packages/*`, `services/*`) list one entry per package root. Also flag BaaS usage (Supabase: `supabase/`, `@supabase/*`, `supabase-py`, `supabase_flutter`; Firebase: `firebase.json`, `firestore.rules`) and LLM SDKs (matrix §3). Read versions from lockfiles. Build a **stack summary** — `[{root, language, framework, manifest, lockfile, test_harness, baas, iac, llm_sdks}]` — and pass it, plus the path of `references/stack-matrix.md`, to every agent. Note the git commit (`git rev-parse --short HEAD`) if any.
 3. Create `.devsecapp/` if missing, with `runs/` inside. Read, when present:
-   - `config.json` — `{ "threshold": 80, "skip_agents": [], "extra_focus": [], "coding_mode": "guide" | "write", "git": "auto" | "ask", "protected_branches": [] }`
+   - `config.json` — `{ "threshold": 80, "skip_agents": [], "extra_focus": [], "coding_mode": "guide" | "write", "git": "auto" | "ask", "protected_branches": [], "fable": "on" | "off", "max_agents": 8, "autonomy": "auto" | "ask" }`
    - `accepted.json` — risk-accepted fingerprints `[{"fingerprint": "...", "reason": "...", "by": "...", "date": "..."}]`
    - `threat-model.md`, `baseline.json`, `history.json`
 4. Refresh the project map with `python3 "$PLUGIN/scripts/project_map.py" build` and pass `.devsecapp/map/MAPA.md` and the `find`, `show` and `impact` commands to every agent, so each goes straight to the relevant files. The map is an index, not a scope limit: agents still search on their own for what it may miss, and never report a finding from the map alone.
 5. Run `python3 "$PLUGIN/scripts/stack_check.py"` and pass `.devsecapp/stack/stack.json` to `security-auditor` and to phase 0b, so versions and CVEs are looked up once. Repeat its warnings about what was not verified in the report.
 6. Set `RUN=.devsecapp/runs/<UTC timestamp YYYYMMDD-HHMMSS>` and create `$RUN/agents/`.
-7. Suggest adding `.devsecapp/runs/` and `.devsecapp/handoffs/` to `.gitignore` (keep `config.json`, `accepted.json`, `baseline.json`, `history.json`, `threat-model.md` versioned so the team shares them). Ask once; don't edit `.gitignore` without a yes.
+7. Suggest adding `.devsecapp/runs/` and `.devsecapp/handoffs/` to `.gitignore` (keep `config.json`, `accepted.json`, `baseline.json`, `history.json`, `threat-model.md` versioned so the team shares them). **In a public repository, keep only `config.json` versioned**: the others show where the project is weak. Check the visibility before the first commit of any of them.
 
 ## Phase 0b — Versions in effect (approval, never automatic)
-Run the `/devsec-freshness` procedure (skill `devsecapp:devsec-freshness`) unless `config.json` has `"freshness_check": "off"` or the user passed `--no-freshness`. It checks the standards, scanners and the project's main frameworks for newer versions, shows how long ago each came out and how often it is released, and asks the user to approve using/updating it or to continue without it. Wait for the answers before phase 1 when the user is present; in CI or when nobody answers, continue with the current versions and list the pending decisions at the top of the report.
+Run the `/devsec-freshness` procedure (skill `devsecapp:devsec-freshness`) unless `config.json` has `"freshness_check": "off"` or the user passed `--no-freshness`. It checks the standards, scanners and the project's main frameworks for newer versions, shows how long ago each came out and how often it is released, and asks the user to approve using/updating it or to continue without it. With `"autonomy": "ask"`, wait for the answers before phase 1. By default, in CI or when nobody answers, continue with the current versions and list the pending decisions at the top of the report.
 
 Keep the resulting **versions in effect** list and include it in every agent prompt in phases 1–4 ("Use ASVS 5.1.0 — approved by the user; fetch its text from the official source for mappings"). If a dependency update was approved and its branch builds and tests pass, audit that branch; if it failed, audit the current version and say so.
 
@@ -56,7 +57,7 @@ Keep the resulting **versions in effect** list and include it in every agent pro
 Run `threat-modeler` first (single agent). Reuse the existing `.devsecapp/threat-model.md` and skip this phase only if it is newer than the last commit touching routes, auth, data models or integrations. Extract its **focus list** for phase 2.
 
 ## Phase 2 — Specialists in parallel
-Spawn all phase-2 agents in the **same turn**, one Agent call each. Each prompt contains:
+Spawn all phase-2 agents in the **same turn**, one Agent call each. Models follow `$PLUGIN/references/team.md`: each agent already has its own; use opus for `code-reviewer` when the target includes login, permissions, payments, migrations or personal data. In a large monorepo, run one `security-auditor` per independent application. Each prompt contains:
 - the exact target (paths, diff range or PR), the stack summary and the path `$PLUGIN/skills/devsec-audit/references/stack-matrix.md` ("use the tools, sinks and conventions of each detected ecosystem");
 - its slice of the focus list and the path of the threat model;
 - "Follow your methodology. End with your `devsecapp-findings` JSON block. Skip fingerprints in `.devsecapp/accepted.json`.";

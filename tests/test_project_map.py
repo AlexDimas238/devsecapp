@@ -116,6 +116,17 @@ class ProjectMap(unittest.TestCase):
         self.write(".devsecapp/map/index.json", "{quebrado")
         self.assertIn("Mapa criado", self.run_map("build"))
 
+    def test_hard_files(self):
+        self.write("a/bom.py", "\ufeffdef com_bom():\n    pass\n")
+        self.write("a/quebrado.py", "def quebrado(:\n    pass\n")
+        self.write("a/min.js", "!function(){a.b=(1)};" * 20000)
+        self.write("a/muito.java", "    " + "public static " * 20000)
+        self.write("a/cliente.ts", "export const lista = () => api.get('/pessoas')\n")
+        self.run_map("build")
+        self.assertIn("com_bom", self.run_map("find", "com_bom"))
+        self.assertIn("quebrado.py:1", self.run_map("find", "quebrado"))
+        self.assertNotIn("/pessoas", self.read("MAPA.md"))
+
     def test_hint_only_when_mapped(self):
         self.assertEqual(self.run_map("hint"), "")
         self.assertFalse(os.path.exists(os.path.join(self.dir, ".devsecapp")))

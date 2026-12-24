@@ -30,7 +30,7 @@ Options: `--findings` (required), `--threshold` (minimum confidence, default 80)
 
 1. **View locally**: SARIF opens in VS Code (SARIF Viewer extension) or any SARIF viewer. No upload needed.
 2. **Upload to GitHub (optional)**: GitHub code scanning is free for public repos; private repos need GitHub Code Security. Confirm with the user that code scanning is available for the repo; if not, stop at step 1.
-3. Copy the latest SARIF to a versioned path such as `.devsecapp/results.sarif` and commit it. Do not commit the whole `runs/` folder (suggest `.devsecapp/runs/` in `.gitignore`).
+3. This publishes the list of open flaws to everyone who can read the repository. Check its visibility first: in a **public** repository do not commit it, use step 1. In a private one, after an explicit yes, copy the latest SARIF to `.devsecapp/results.sarif` and commit it. Do not commit the whole `runs/` folder (suggest `.devsecapp/runs/` in `.gitignore`).
 4. Copy `$PLUGIN/templates/sarif-upload.yml` to `.github/workflows/devsecapp-sarif.yml`. On each push that changes `.devsecapp/results.sarif`, it only uploads that file with `github/codeql-action/upload-sarif` (permissions `security-events: write` and `contents: read`). It does not run any audit or call Claude.
 
 Tell the user: to refresh the Security tab, run `/devsec-audit` locally, copy the new `results.sarif` over `.devsecapp/results.sarif` and commit. Findings appear in *Security → Code scanning*.

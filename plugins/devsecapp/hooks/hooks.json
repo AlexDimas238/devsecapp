@@ -7,7 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "command -v python3 >/dev/null 2>&1 || exit 0; python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/project_map.py\" hint 2>/dev/null || exit 0",
+            "command": "[ -f \"${CLAUDE_PLUGIN_ROOT}/scripts/project_map.py\" ] && command -v python3 >/dev/null 2>&1 || exit 0; python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/project_map.py\" hint 2>/dev/null || exit 0",
             "timeout": 10
           }
         ]
@@ -24,7 +24,7 @@
           },
           {
             "type": "command",
-            "command": "command -v python3 >/dev/null 2>&1 || exit 0; python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/risk-guard.py\"",
+            "command": "[ -f \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/risk-guard.py\" ] && command -v python3 >/dev/null 2>&1 || exit 0; python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/risk-guard.py\"",
             "timeout": 20
           }
         ]

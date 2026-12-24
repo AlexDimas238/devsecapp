@@ -1,6 +1,6 @@
 # Architecture - make future changes cheaper
 
-Report first. Nothing is refactored until the user picks a candidate.
+Report first when the user asked for an opinion. When they asked for the improvement itself, choose the strongest candidate by `references/decisions.md` (it is a significant decision, so it is challenged) and do it on a work branch.
 
 ## 1. Look where change happens
 If the user named an area, use it. Otherwise find the files that change most (`git log --since="6 months ago" --name-only --format=`) and start there; code nobody touches rarely repays a refactor. Read the glossary and the ADRs first.

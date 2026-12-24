@@ -17,6 +17,7 @@ files that changed. Stdlib only, no network. Values of environment variables are
 """
 import argparse
 import ast
+import bisect
 import datetime
 import hashlib
 import json
@@ -27,9 +28,11 @@ import subprocess
 import sys
 import tempfile
 import unicodedata
+import warnings
 
 FORMAT = 1
 MAX_BYTES = 1_000_000
+MAX_LINE = 600  # longer lines are generated or minified code; only their start is analysed
 SKIP_DIRS = {".git", "node_modules", "vendor", "dist", "build", "out", ".next", ".nuxt", ".venv", "venv",
              "__pycache__", "coverage", "target", ".devsecapp", ".turbo", ".cache", "Pods", ".gradle"}
 SKIP_FILES = re.compile(r"(?i)(^\.env(\..*)?$|\.min\.(js|css)$|\.map$|\.lock$|^package-lock\.json$|^pnpm-lock\.yaml$"
@@ -45,7 +48,7 @@ JS_RULES = [
     ("function", P + r"(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s*\*?\s*(?P<n>[\w$]+)"),
     ("class", P + r"(?:export\s+)?(?:default\s+)?(?:abstract\s+)?class\s+(?P<n>[\w$]+)"),
     ("type", P + r"(?:export\s+)?(?:declare\s+)?(?:interface|type|enum|const\s+enum)\s+(?P<n>[\w$]+)\s*[<={\s]"),
-    ("function", P + r"(?:export\s+)?(?:const|let|var)\s+(?P<n>[\w$]+)\s*(?::[^=\n]+)?=\s*(?:async\s*)?(?:function\b|\([^\n]*?\)\s*(?::[^=\n]+)?=>|[\w$]+\s*=>)"),
+    ("function", P + r"(?:export\s+)?(?:const|let|var)\s+(?P<n>[\w$]+)\s*(?::[^=\n]+)?=\s*(?:async\s*)?(?:function\b|\([^\n]*?\)\s*(?::[^=\n]+)?=>|\([^)\n]*$|[\w$]+\s*=>)"),
     ("const", P + r"export\s+(?:const|let|var)\s+(?P<n>[\w$]+)"),
     ("method", r"^(?P<i>[ \t]+)(?:(?:public|private|protected|static|async|override|readonly)\s+)*(?P<n>#?[\w$]+)\s*\([^\n;]*\)\s*(?::[^{\n]+)?\{\s*$"),
 ]
@@ -64,7 +67,7 @@ GENERIC = {
 }
 OO = [("class", P + r"(?:[\w@()\"]+\s+)*(?:class|interface|enum|record|struct|object|mixin)\s+(?P<n>\w+)"),
       ("function", P + r"(?:(?:suspend|override|public|private|internal|open|inline)\s+)*fun\s+(?:<[^>]+>\s*)?(?P<n>[\w.]+)\s*\("),
-      ("method", r"^(?P<i>[ \t]+)(?:(?:public|private|protected|static|final|async|override|virtual|abstract)\s+)+[\w<>\[\],.? ]+\s(?P<n>\w+)\s*\(")]
+      ("method", r"^(?P<i>[ \t]+)(?:(?:public|private|protected|static|final|async|override|virtual|abstract)\s+)+(?:[\w<>\[\],.?]+\s+){1,6}(?P<n>\w+)\s*\(")]
 for _ext in (".java", ".kt", ".cs", ".dart"):
     GENERIC[_ext] = OO
 GENERIC[".bash"], GENERIC[".exs"] = GENERIC[".sh"], GENERIC[".ex"]
@@ -79,17 +82,18 @@ def _compile(rules, flags=0):
 
 
 JS_RX, SQL_RX = _compile(JS_RULES), _compile(SQL_RULES, re.I)
+PY_RX = _compile([("function", P + r"(?:async\s+)?def\s+(?P<n>\w+)"), ("class", P + r"class\s+(?P<n>\w+)")])
 GEN_RX = {e: _compile(r) for e, r in GENERIC.items()}
 KEYWORDS = {"if", "for", "while", "switch", "catch", "return", "function", "else", "do", "with", "await", "new"}
 JS_IMPORT = re.compile(r"""(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)["']([^"'\n]+)["']""")
-HTML_LINK = re.compile(r"""<(?:script|link|a|iframe|form)\b[^>]*?\b(?:src|href|action)\s*=\s*["']([^"'#?\n]+)""", re.I)
-JS_ROUTE = re.compile(r"""\b(?:app|router|server|fastify|api)\.(get|post|put|patch|delete|all)\s*\(\s*["'`](/[^"'`\n]*)""")
-JS_CALL = re.compile(r"""\b(?:fetch|axios(?:\.\w+)?|\$?http\.\w+|api\.\w+|request)\s*(?:<[^>\n]*>)?\(\s*["'`](/[^"'`\n?]*)""")
+HTML_LINK = re.compile(r"""<(?:script|link|a|iframe|form)\b[^>\n]{0,400}?\b(?:src|href|action)\s*=\s*["']([^"'#?\n]+)""", re.I)
+JS_ROUTE = re.compile(r"""\b(?:app|router|server|fastify)\.(get|post|put|patch|delete|all)\s*\(\s*["'`](/[^"'`\n]*)""")
+JS_CALL = re.compile(r"""\b(?:fetch|axios(?:\.\w+)?|\$?http\.\w+|api\.\w+|request)\s*(?:<[^>\n]{0,80}>)?\(\s*["'`](/[^"'`\n?]*)""")
 NEST = re.compile(r"""@(Controller|Get|Post|Put|Patch|Delete|All)\(\s*(?:["'`]([^"'`\n]*)["'`])?\s*\)""")
 NEXT_VERB = re.compile(r"^export\s+(?:async\s+)?(?:function|const)\s+(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b", re.M)
 ENV = re.compile(r"""(?:process\.env\.|import\.meta\.env\.|process\.env\[["']|os\.environ(?:\.get)?[\[(]["']|getenv\(["'])([A-Za-z_]\w*)""")
 SQL_USE = re.compile(r"""\b(?:from|join|into|update|references|table)\s+(?:only\s+)?((?:[a-z_]\w*\.)?[a-z_]\w*)""", re.I)
-HEADING = re.compile(r"^(#{1,3})\s+(.+?)\s*#*$", re.M)
+HEADING = re.compile(r"^(#{1,3})[ \t]+(\S.*?)[ \t]*#*$", re.M)
 STOP = set("a o as os um uma de do da dos das em no na nos nas para por com que e ou onde fica esta qual como "
            "the of in on to for and or is are where which how".split())
 
@@ -135,35 +139,45 @@ def list_files(root):
     return keep
 
 
+class Text(str):
+    """Text with long lines cut, that knows the line of any position."""
+    def __new__(cls, raw):
+        self = super().__new__(cls, "\n".join(x[:MAX_LINE] for x in raw.split("\n")))
+        self.breaks = [m.start() for m in re.finditer("\n", self)]
+        return self
+
+
 def line_of(text, pos):
-    return text.count("\n", 0, pos) + 1
+    return bisect.bisect_left(text.breaks, pos) + 1
 
 
 def regex_symbols(text, rules):
-    seen, found = set(), []
-    for kind, rx in rules:
-        for m in rx.finditer(text):
-            name = m.group("n").replace('"', "")
-            line = line_of(text, m.start("n"))
-            if name in KEYWORDS or line in seen:
+    out, open_ = [], []  # open_: symbols whose end is not known yet, as (indent, position in out)
+    lines = text.split("\n")
+    for number, row in enumerate(lines, 1):
+        if not row or row.isspace():
+            continue
+        for kind, rx in rules:
+            m = rx.match(row)
+            if not m or m.group("n") in KEYWORDS:
                 continue
-            seen.add(line)
-            found.append([name, kind, line, len(m.group("i").expandtabs(4))])
-    found.sort(key=lambda s: s[2])
-    total = text.count("\n") + 1
-    out = []
-    for i, (name, kind, line, indent) in enumerate(found):
-        end = next((s[2] - 1 for s in found[i + 1:] if s[3] <= indent), total)
-        out.append([name, kind, line, end])
+            indent = len(m.group("i").expandtabs(4))
+            while open_ and open_[-1][0] >= indent:
+                out[open_.pop()[1]][3] = number - 1
+            open_.append((indent, len(out)))
+            out.append([m.group("n").replace('"', ""), kind, number, len(lines)])
+            break
     return out
 
 
 def python_facts(text):
     symbols, imports, routes = [], [], []
     try:
-        tree = ast.parse(text)
-    except (SyntaxError, ValueError, RecursionError):
-        return symbols, imports, routes
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            tree = ast.parse(text)
+    except (SyntaxError, ValueError, RecursionError, MemoryError):  # broken file, or syntax newer than this Python
+        return regex_symbols(Text(text), PY_RX), re.findall(r"(?m)^\s*(?:from|import)\s+([\w.]+)", text), routes
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             kind = "class" if isinstance(node, ast.ClassDef) else "function"
@@ -196,11 +210,12 @@ def next_route(name):
     return None
 
 
-def read_facts(name, text):
+def read_facts(name, raw):
+    text = Text(raw)
     ext = posixpath.splitext(name)[1].lower()
     f = {"symbols": [], "imports": [], "routes": [], "calls": [], "env": [], "sql": [], "heads": []}
     if ext == ".py":
-        f["symbols"], f["imports"], f["routes"] = python_facts(text)
+        f["symbols"], f["imports"], f["routes"] = python_facts(raw)
     elif ext in JS:
         f["symbols"] = regex_symbols(text, JS_RX)
         f["imports"] = JS_IMPORT.findall(text)
@@ -400,7 +415,7 @@ class Map:
             if was and was["sha"] == sha:
                 files[name] = dict(was, size=size, mtime=mtime)
                 continue
-            text = raw.decode("utf-8", errors="replace").replace("\r\n", "\n")
+            text = raw.decode("utf-8-sig", errors="replace").replace("\r\n", "\n")
             files[name] = {"size": size, "mtime": mtime, "sha": sha, "lines": text.count("\n") + 1, **read_facts(name, text)}
             read += 1
         removed = len(set(old) - set(files))

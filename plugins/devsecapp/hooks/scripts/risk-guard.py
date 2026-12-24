@@ -79,11 +79,10 @@ def scan(name, lines):
 
 
 def ignored(path, root):
-    full = "/" + path.replace(os.sep, "/").lstrip("/")
-    if any(s in full for s in SKIP):
-        return True
     try:
         rel = os.path.relpath(path, root).replace(os.sep, "/") if os.path.isabs(path) else path
+        if any(s in "/" + rel for s in SKIP):  # relative: the project itself may live inside a folder called "build"
+            return True
         with open(os.path.join(root, ".devsecapp", "risk-guard-ignore"), encoding="utf-8") as fh:
             globs = [g.strip() for g in fh if g.strip() and not g.startswith("#")]
         return any(fnmatch.fnmatch(rel, g) for g in globs)

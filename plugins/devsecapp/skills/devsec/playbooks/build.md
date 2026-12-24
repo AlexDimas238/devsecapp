@@ -1,13 +1,15 @@
 # Build - one thin slice at a time
 
+**Trivial change** (text, style or a value in one place, clearly requested): skip the interview and the plan approval. Make it, have it checked, show the diff. In guide mode, show the exact line to change. Everything else follows the steps below.
+
 ## 1. Pin what is being built
 Use the spec, issue or request. If important behavior is undefined, run a short round from `plan.md` first. Restate the goal and the acceptance criteria in a few lines.
 
 ## 2. Learn the local way
-Find similar code and follow its structure, naming, error handling and tests. Use one search agent only if the area is large. List the files you expect to touch.
+Find similar code and follow its structure, naming, error handling and tests. Send `scout` for uses and similar code while you read the main files. List the files you expect to touch.
 
 ## 3. Agree on the plan and the test points
-Show the slices in order. Each slice crosses all needed layers and leaves the system working. For each, name the public point where it will be tested and what that test catches. Wait for a yes before the first change.
+Show the slices in order. Each slice crosses all needed layers and leaves the system working. For each, name the public point where it will be tested and what that test catches. Approval point (`references/decisions.md`): on a work branch, continue with the plan, recording the assumptions; in guide mode or with `autonomy: ask`, wait for a yes.
 
 ## 4. Work each slice test-first
 1. One failing test for one behavior. Run it and see it fail for the right reason.

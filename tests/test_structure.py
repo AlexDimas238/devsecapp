@@ -34,6 +34,20 @@ class Structure(unittest.TestCase):
             if s != "devsec":
                 self.assertIn(s, self.router)
 
+    def test_team_table_matches_the_agents(self):
+        team = dict(re.findall(r"^\| `([\w-]+)` \| (haiku|sonnet|opus|fable) \|", read(PLUGIN, "references", "team.md"), re.M))
+        agents = {}
+        for f in os.listdir(os.path.join(PLUGIN, "agents")):
+            agents[f[:-3]] = re.search(r"^model: (\w+)$", read(PLUGIN, "agents", f), re.M).group(1)
+        self.assertEqual(team, agents)
+        for name in ("coordinator", "security-auditor", "ai-security-auditor", "threat-modeler", "finding-validator"):
+            self.assertEqual(agents[name], "opus")
+
+    def test_every_playbook_has_a_team(self):
+        rows = read(PLUGIN, "references", "team.md").split("## 4.")[1]
+        for name in self.playbooks:
+            self.assertRegex(rows, rf"(?m)^\| [^|]*\b{name[:-3]}\b")
+
     def test_description_fits_the_limit(self):
         desc = re.search(r"^description: (.+)$", self.router, re.M).group(1)
         self.assertLessEqual(len(desc), 1536)

@@ -5,15 +5,19 @@ Reads lockfiles, manifests and runtime files, then asks official public sources,
   OSV.dev (vulnerabilities, all ecosystems; npm registry advisories as fallback), CISA KEV (exploited in the
   wild), FIRST EPSS (probability of exploitation), deps.dev (versions and dates; npm registry as fallback)
   and endoflife.date (end of support).
-Only public package names and versions are sent. Packages from private registries are skipped and counted.
+Only public package names and versions are sent. Packages from private registries, git or local folders are skipped and
+counted when the project says so (lockfile address, .npmrc, .yarnrc.yml, --index-url, GOPRIVATE). For anything else, use
+--exclude "@empresa/*" or "private_packages" in .devsecapp/config.json.
 Nothing is installed, updated or executed. Stdlib only.
 
-  stack_check.py [--root .] [--recent 30] [--top 20] [--offline] [--json]
+  stack_check.py [--root .] [--recent 30] [--top 20] [--exclude <glob>...] [--offline] [--json]
 Writes .devsecapp/stack/stack.json and STACK.md, a folder that ignores itself in git.
 """
 import argparse
 import concurrent.futures as cf
 import datetime as dt
+import fnmatch
+import http.client
 import json
 import os
 import re
@@ -54,7 +58,7 @@ def ask(source, url, body=None):
     except urllib.error.HTTPError as e:
         if e.code != 404:
             ERRORS[source] = f"HTTP {e.code}"
-    except (OSError, ValueError) as e:
+    except (OSError, ValueError, http.client.HTTPException) as e:
         ERRORS[source] = str(getattr(e, "reason", e))[:80]
     return None
 
@@ -69,8 +73,8 @@ def vkey(v):
     while len(nums) > 1 and nums[-1] == 0:
         nums.pop()
     pre = m.group(2).strip(".-")
-    if not pre or re.match(r"post", pre):
-        return (tuple(nums), 1 if not pre else 2, ())
+    if not pre or re.match(r"(?i)(post\w*|final|release|ga|sp\d*|jre\d*|android)([.-]|\d|$)", pre):
+        return (tuple(nums), 2 if re.match(r"(?i)post|sp\d", pre) else 1, ())
     return (tuple(nums), 0, tuple((0, int(p), "") if p.isdigit() else (1, 0, p) for p in re.findall(r"\d+|[A-Za-z]+", pre)))
 
 
@@ -98,8 +102,35 @@ def in_range(v, spec):
 
 # ---------- inventory ----------
 def read(path):
-    with open(path, encoding="utf-8", errors="replace") as fh:
+    with open(path, encoding="utf-8-sig", errors="replace") as fh:
         return fh.read()
+
+
+def python_direct(conf):
+    """Direct dependencies named in a pyproject.toml, without a TOML parser."""
+    out = set()
+    for head, body in re.findall(r"(?ms)^\[+([^\]\n]+)\]+[ \t]*\n(.*?)(?=^\[|\Z)", conf):
+        if re.search(r"poetry.*dependencies$", head):
+            out |= set(re.findall(r'(?m)^"?([A-Za-z0-9._-]+)"?\s*=', body))
+            continue
+        lists = re.findall(r"(?ms)^[\w-]+\s*=\s*\[(.*?)^?\]\s*$", body) if re.search(r"optional-dependencies$|dependency-groups$", head) else \
+            re.findall(r"(?ms)^dependencies\s*=\s*\[(.*?)\]\s*$", body) if head == "project" else []
+        for block in lists:
+            out |= set(re.findall(r"""["']\s*([A-Za-z0-9][A-Za-z0-9._-]*)""", block))
+    return {norm(x) for x in out}
+
+
+def cargo_direct(conf):
+    out = set(re.findall(r"(?m)^\[(?:.*\.)?(?:dev-|build-)?dependencies\.([\w-]+)\]", conf))
+    for body in re.findall(r"(?ms)^\[(?:[^\]\n]*\.)?(?:dev-|build-)?dependencies\][ \t]*\n(.*?)(?=^\[|\Z)", conf):
+        out |= set(re.findall(r"(?m)^([\w-]+)\s*[=.]", body))
+    return {norm(x) for x in out}
+
+
+# manifests that need one of these files beside them (or above) for the exact versions to be known
+NEED_LOCK = {"Pipfile": ("Pipfile.lock",), "pyproject.toml": ("poetry.lock", "uv.lock", "requirements.txt"), "Gemfile": ("Gemfile.lock",),
+             "Cargo.toml": ("Cargo.lock",), "composer.json": ("composer.lock",), "pubspec.yaml": ("pubspec.lock",),
+             "mix.exs": ("mix.lock",), "setup.py": (), "build.gradle": (), "build.gradle.kts": (), "Package.swift": (), "Podfile": ()}
 
 
 def walk(root):
@@ -110,13 +141,24 @@ def walk(root):
 
 
 class Inventory:
-    def __init__(self, root):
+    def __init__(self, root, exclude=()):
         self.root, self.pkgs, self.runtimes = root, {}, []
+        self.exclude, self.scopes, self.mirror = [x for x in exclude if x], set(), False
+        self.exclude += [p.strip() + "*" for p in os.environ.get("GOPRIVATE", "").split(",") if p.strip()]
+        try:
+            self.exclude += list(json.loads(read(os.path.join(root, ".devsecapp", "config.json"))).get("private_packages") or [])
+        except (OSError, ValueError, AttributeError, TypeError):
+            pass
         self.private, self.unlocked, self.unread = 0, [], []
 
     def add(self, eco, name, version, where, direct=False, dev=False, via=None):
         if not version or not re.match(r"[vV]?\d", str(version)):
             return
+        if any(fnmatch.fnmatch(name, x) for x in self.exclude) or (eco == "npm" and (self.mirror or name.split("/")[0] in self.scopes)):
+            self.private += 1
+            return
+        if eco == "rubygems":  # 1.13.0-x86_64-linux is release 1.13.0 built for one platform
+            version = re.sub(r"-(?:x86|x64|x32|arm|aarch|java|jruby|universal|mswin|mingw|musl).*$", "", str(version))
         p = self.pkgs.setdefault((eco, name, str(version)), {"eco": eco, "name": name, "version": str(version), "where": [],
                                                              "direct": False, "dev": True, "via": []})
         if where not in p["where"]:
@@ -169,10 +211,10 @@ class Inventory:
         self.add("npm", d.get("name") or name, d.get("version"), where, direct, bool(d.get("dev")), [] if direct else via)
 
     @staticmethod
-    def manifest(path):
+    def manifest(path, ranges=False):
         try:
             d = json.loads(read(path))
-            return {n: k for k in ("devDependencies", "optionalDependencies", "dependencies") for n in d.get(k) or {}}
+            return {n: v if ranges else k for k in ("devDependencies", "optionalDependencies", "dependencies") for n, v in (d.get(k) or {}).items()}
         except (OSError, ValueError, AttributeError):
             return {}
 
@@ -195,6 +237,18 @@ class Inventory:
     def scan(self):
         names = list(walk(self.root))
         have = set(names)
+        for name in names:  # private registries must be known before any package is read
+            if os.path.basename(name) in (".npmrc", ".yarnrc.yml", ".yarnrc"):
+                text = read(os.path.join(self.root, name))
+                for scope, url in re.findall(r"(?m)^\s*\"?(@[\w.-]+):registry\"?\s*[=\s]\s*\"?([^\s\"]+)", text):
+                    self.scopes |= set() if url.rstrip("/") + "/" in PUBLIC_NPM else {scope}
+                block = re.search(r"(?ms)^npmScopes:\s*\n((?:[ \t]+[^\n]*\n?)+)", text)
+                for scope, body in re.findall(r"(?m)^  \"?@?([\w.-]+)\"?:[ \t]*\n((?:    [^\n]*\n?)+)", block[1] if block else ""):
+                    url = re.search(r"npmRegistryServer:\s*\"?([^\s\"]+)", body)
+                    if url and url[1].rstrip("/") + "/" not in PUBLIC_NPM:
+                        self.scopes.add("@" + scope)
+                url = re.search(r"(?m)^(?:registry\s*[=\s]|npmRegistryServer:)\s*\"?([^\s\"]+)", text)
+                self.mirror |= bool(url) and url[1].rstrip("/") + "/" not in PUBLIC_NPM
         for name in names:
             base, folder = os.path.basename(name), os.path.dirname(name)
             path, join = os.path.join(self.root, name), lambda f: f"{folder}/{f}" if folder else f
@@ -204,45 +258,85 @@ class Inventory:
                 self.unread.append(f"{name}: {str(e)[:60]}")
         return self
 
+    def covered(self, name, have):
+        """Is there a lockfile that really includes this package.json?"""
+        folder = here = os.path.dirname(name)
+        while True:
+            at = lambda f: f"{folder}/{f}" if folder else f
+            rel = here[len(folder):].strip("/")
+            locks = [f for f in ("package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml") if at(f) in have]
+            if locks and not rel:
+                return True
+            for f in locks:
+                text = read(os.path.join(self.root, at(f)))
+                if f.endswith(".json") and rel in (json.loads(text).get("packages") or {}):
+                    return True
+                if f == "pnpm-lock.yaml" and re.search(rf"(?m)^  '?{re.escape(rel)}'?:\s*$", text.split("\npackages:")[0]):
+                    return True
+                if f == "yarn.lock":
+                    ws = json.loads(read(os.path.join(self.root, at("package.json")))).get("workspaces") or [] if at("package.json") in have else []
+                    ws = ws.get("packages") or [] if isinstance(ws, dict) else ws
+                    if any(fnmatch.fnmatch(rel, w.strip("./")) for w in ws):
+                        return True
+            if not folder:
+                return False
+            folder = os.path.dirname(folder)
+
     def one(self, name, base, path, join, have):
+        need = NEED_LOCK.get(base)
+        if need is not None and not any(join(f) in have for f in need) and \
+                (base != "Cargo.toml" or "Cargo.lock" not in have) and (base != "pyproject.toml" or python_direct(read(path))):
+            self.unlocked.append(name)
+        if base.endswith((".csproj", ".fsproj")) and join("packages.lock.json") not in have and "<PackageReference" in read(path):
+            self.unlocked.append(name)
         if base in ("package-lock.json", "npm-shrinkwrap.json"):
             self.npm_lock(name, json.loads(read(path)))
         elif base == "yarn.lock":
             wanted = self.manifest(os.path.join(os.path.dirname(path), "package.json"))
+            ranges = self.manifest(os.path.join(os.path.dirname(path), "package.json"), True)
             for m in re.finditer(r'(?m)^"?((?:@[^@/\s"]+/)?[^@\s",]+)@[^\n]*:\n((?:[ \t]+[^\n]*\n?)+)', read(path)):
                 v = re.search(r'(?m)^\s+version:?\s+"?([^"\s]+)', m[2])
                 url = re.search(r'(?m)^\s+resolved\s+"([^"]+)', m[2])
                 if url and not url[1].startswith(PUBLIC_NPM):
                     self.private += 1
                 elif v and "workspace:" not in m[0].split("\n")[0]:
-                    self.add("npm", m[1], v[1], name, m[1] in wanted, wanted.get(m[1]) == "devDependencies")
+                    head = m[0].split("\n")[0].rstrip(":")
+                    asked = {re.sub(r"^npm:", "", x.strip(' "').split("@", 2 if x.strip(' "').startswith("@") else 1)[-1]) for x in head.split(",")}
+                    direct = m[1] in wanted and re.sub(r"^npm:", "", ranges[m[1]]) in asked
+                    alias = re.search(r"@npm:((?:@[^@/\s\"]+/)?[A-Za-z][^@\s\",]*)@", head)
+                    real = re.search(r'(?m)^\s+resolution:\s+"((?:@[^@/"]+/)?[^@"]+)@', m[2])
+                    self.add("npm", (alias or real or m)[1], v[1], name, direct, wanted.get(m[1]) == "devDependencies")
         elif base == "pnpm-lock.yaml":
             wanted = self.manifest(os.path.join(os.path.dirname(path), "package.json"))
-            body = re.split(r"(?m)^packages:\s*$", read(path))[-1]
+            first, *rest = re.split(r"(?m)^packages:\s*$", read(path))
+            body = rest[-1] if rest else ""
+            top = set(re.findall(r"(?m)^\s+'?([^'\s:]+)'?:[ \t]*\n\s+specifier:[^\n]*\n\s+version:\s*'?(\d[^\s('_]*)", first))
             body = re.split(r"(?m)^snapshots:\s*$", body)[0]
-            for m in re.finditer(r"(?m)^  '?/?((?:@[^@/\s']+/)?[^@/\s'(]+)[@/](\d[^:'(\s_]*)", body):
-                self.add("npm", m[1], m[2], name, m[1] in wanted, wanted.get(m[1]) == "devDependencies")
+            for m in re.finditer(r"(?m)^  '?/?((?:@[^@/\s']+/)?[^@/\s'(]+)[@/](\d[^:'(\s_]*)[^\n]*\n((?:    [^\n]*\n?)*)", body):
+                url = re.search(r"tarball:\s*'?([^\s,'}]+)", m[3])
+                if url and not url[1].startswith(PUBLIC_NPM):
+                    self.private += 1
+                    continue
+                direct = (m[1], m[2]) in top if top else m[1] in wanted
+                self.add("npm", m[1], m[2], name, direct, direct and wanted.get(m[1]) == "devDependencies")
         elif base == "package.json":
             data = json.loads(read(path))
             node = (data.get("engines") or {}).get("node")
             if node and re.search(r"\d", node):
                 self.runtime("nodejs", re.search(r"\d+(?:\.\d+)*", node)[0], name, "faixa " + node)
-            folder, locked = os.path.dirname(name), False
-            while True:  # a workspace uses the lockfile of a parent folder
-                locked = locked or any((f"{folder}/{f}" if folder else f) in have
-                                       for f in ("package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml"))
-                if not folder:
-                    break
-                folder = os.path.dirname(folder)
-            if not locked and (data.get("dependencies") or data.get("devDependencies")):
+            if not self.covered(name, have) and (data.get("dependencies") or data.get("devDependencies")):
                 self.unlocked.append(name)
         elif re.match(r"requirements.*\.txt$", base):
             loose = False
+            index = re.findall(r"(?m)^\s*(?:-i|--index-url|--extra-index-url)[ =]\s*(\S+)", read(path))
+            if any("pypi.org" not in u for u in index):  # no way to tell which package is private
+                self.private += len(re.findall(r"(?m)^\s*[A-Za-z0-9]", read(path)))
+                return
             for line in read(path).splitlines():
-                m = re.match(r"\s*([A-Za-z0-9._-]+)(?:\[[^\]]*\])?\s*(==|===)?\s*([^\s;#,]+)?", line)
+                m = re.match(r"\s*([A-Za-z0-9._-]+)(?:\[[^\]]*\])?\s*(===|==)?\s*([^\s;#,]+)?", line)
                 if not m or line.lstrip().startswith(("#", "-")):
                     continue
-                if m[2]:
+                if m[2] and m[3] and "*" not in m[3]:
                     self.add("pypi", norm(m[1]), m[3], name, True, "dev" in base or "test" in base)
                 else:
                     loose = True
@@ -253,18 +347,31 @@ class Inventory:
                 conf = read(os.path.join(os.path.dirname(path), "pyproject.toml"))
             except OSError:
                 conf = ""
-            wanted = {norm(x) for x in re.findall(r'(?m)^\s*"?([A-Za-z0-9._-]+)"?\s*=|"([A-Za-z0-9._-]+)[^"\n]*"', conf) for x in x if x}
-            self.toml_lock(name, read(path), "pypi", wanted)
+            self.toml_lock(name, read(path), "pypi", python_direct(conf))
+        elif base == "Pipfile.lock":
+            data = json.loads(read(path))
+            public = {s.get("name") for s in (data.get("_meta") or {}).get("sources") or [] if "pypi.org" in s.get("url", "")}
+            only = len((data.get("_meta") or {}).get("sources") or []) <= len(public)
+            for key in ("default", "develop"):
+                for n, d in (data.get(key) or {}).items():
+                    if d.get("index") in public or (only and not d.get("index")):
+                        self.add("pypi", norm(n), (d.get("version") or "").lstrip("="), name, bool(d.get("index")), key == "develop")
+                    else:
+                        self.private += 1
         elif base == "Cargo.lock":
             try:
                 conf = read(os.path.join(os.path.dirname(path), "Cargo.toml"))
             except OSError:
                 conf = ""
-            self.toml_lock(name, read(path), "cargo", {norm(x) for x in re.findall(r"(?m)^([\w-]+)\s*=", conf)})
+            self.toml_lock(name, read(path), "cargo", cargo_direct(conf))
         elif base == "go.mod":
             text = read(path)
             for m in re.finditer(r"(?m)^\s*(?:require\s+)?([\w.-]+\.[\w.-]+/\S+|[\w-]+\.\w+/\S+)\s+(v\d\S*)([^\n]*)$", text):
-                self.add("go", m[1], m[2], name, "indirect" not in m[3])
+                new = re.search(rf"(?m)^\s*(?:replace\s+)?{re.escape(m[1])}(?:\s+{re.escape(m[2])})?\s+=>\s+(\S+)(?:\s+(v\S+))?", text)
+                if new and not new[2]:  # replaced by a local folder
+                    self.private += 1
+                    continue
+                self.add("go", new[1] if new else m[1], new[2] if new else m[2], name, "indirect" not in m[3])
             go = re.search(r"(?m)^go\s+(\d+\.\d+(?:\.\d+)?)", text)
             if go:
                 self.runtime("go", go[1], name)
@@ -277,16 +384,26 @@ class Inventory:
             wanted = {**(conf.get("require") or {}), **(conf.get("require-dev") or {})}
             for key, dev in (("packages", False), ("packages-dev", True)):
                 for d in data.get(key) or []:
+                    if "packagist.org" not in d.get("notification-url", "") and (d.get("dist") or d.get("source") or d.get("notification-url")):
+                        self.private += 1
+                        continue
                     self.add("packagist", d["name"], str(d["version"]).lstrip("v"), name, d["name"] in wanted, dev)
         elif base == "Gemfile.lock":
             text = read(path)
             wanted = set(re.findall(r"(?m)^  ([\w.-]+)", text.split("DEPENDENCIES")[-1])) if "DEPENDENCIES" in text else set()
-            gem = re.search(r"(?ms)^GEM\n(.*?)(?:\n\n|\Z)", text)
-            for m in re.finditer(r"(?m)^    ([\w.-]+) \((\d[^)]*)\)", gem[1] if gem else ""):
-                self.add("rubygems", m[1], m[2], name, m[1] in wanted)
+            for gem in re.findall(r"(?ms)^GEM\n(.*?)(?=\n\n|\Z)", text):
+                public = all("rubygems.org" in u for u in re.findall(r"(?m)^  remote: (\S+)", gem))
+                for m in re.finditer(r"(?m)^    ([\w.-]+) \((\d[^)]*)\)", gem):
+                    if public:
+                        self.add("rubygems", m[1], m[2], name, m[1] in wanted)
+                    else:
+                        self.private += 1
         elif base == "pubspec.lock":
             for m in re.finditer(r'(?ms)^  ([\w]+):\n    dependency: "?([^"\n]+)"?.*?^    source: (\w+)\n    version: "([^"]+)"', read(path)):
-                if m[3] == "hosted":
+                url = re.search(r'(?m)^      url: "?([^"\s]+)', m[0])
+                if url and not re.match(r"https://(?:pub\.dev|pub\.dartlang\.org)", url[1]):
+                    self.private += 1
+                elif m[3] == "hosted":
                     self.add("pub", m[1], m[4], name, m[2].startswith("direct"), m[2] == "direct dev")
         elif base == "packages.lock.json":
             for deps in (json.loads(read(path)).get("dependencies") or {}).values():
@@ -299,11 +416,16 @@ class Inventory:
         elif base == "pom.xml":
             text = re.sub(r"<!--.*?-->", "", read(path), flags=re.S)
             props = dict(re.findall(r"<([\w.-]+)>([^<\s]+)</\1>", text))
+            text = re.sub(r"<exclusions>.*?</exclusions>|<plugins>.*?</plugins>", "", text, flags=re.S)
+            blank = False
             for m in re.finditer(r"<(?:dependency|parent)>(.*?)</(?:dependency|parent)>", text, re.S):
                 g = dict(re.findall(r"<(groupId|artifactId|version|scope)>\s*([^<]+?)\s*</", m[1]))
                 v = re.sub(r"\$\{([^}]+)\}", lambda x: props.get(x[1], ""), g.get("version", ""))
+                blank |= not v
                 if v and "artifactId" in g:
                     self.add("maven", f"{g.get('groupId')}:{g['artifactId']}", v, name, True, g.get("scope") == "test")
+            if blank or "<dependency>" in text:  # versions from a parent or BOM, and everything indirect, are not in this file
+                self.unlocked.append(name)
         elif base in (".nvmrc", ".node-version", ".python-version", ".ruby-version"):
             v = re.search(r"\d+(?:\.\d+)*", read(path))
             if v:
@@ -509,8 +631,8 @@ def eol_text(c, today):
 
 
 # ---------- the check ----------
-def check(root, recent, offline, today):
-    inv = Inventory(root).scan()
+def check(root, recent, offline, today, exclude=()):
+    inv = Inventory(root, exclude).scan()
     pkgs = list(inv.pkgs.values())
     result = {"date": today.isoformat(), "packages": len(pkgs), "direct": sum(p["direct"] for p in pkgs), "private_skipped": inv.private,
               "unlocked": inv.unlocked, "unread": inv.unread, "vulnerable": [], "outdated": [], "runtimes": [], "unchecked": 0,
@@ -542,8 +664,8 @@ def check(root, recent, offline, today):
         """Highest of the versions each advisory asks for; None when one of them offers no way out."""
         asks = []
         for v in vs:
-            if v["fixed"]:
-                asks.append(v["fixed"][0])
+            if v["fixed"]:  # the first published, stable release that includes the fix
+                asks.append(next((x for x in stable(k) if vkey(x) >= vkey(v["fixed"][0])), v["fixed"][0]))
             elif v["last_affected"]:
                 nxt = next((x for x in stable(k) if vkey(x) > vkey(v["last_affected"])), None)
                 asks += [nxt] if nxt else []
@@ -625,10 +747,16 @@ def check(root, recent, offline, today):
 
 def markdown(r, recent, top=None):
     vulns = [v for p in r["vulnerable"] for v in p["vulns"]]
+    if r["offline"] or r["unchecked"] == r["packages"]:
+        exploited = fresh = "falhas não verificadas"
+    else:
+        exploited = "exploração ativa NÃO verificada" if "CISA KEV" in r["sources_failed"] else \
+            f"{sum(bool(v['kev']) for v in vulns)} explorada(s) ativamente"
+        fresh = "falhas recentes NÃO verificadas" if "OSV.dev" in r["sources_failed"] else \
+            f"{sum(bool(v['recent']) for v in vulns)} publicada(s) nos últimos {recent} dias"
     out = [f"# Stack do projeto - {r['date']}", "",
            f"{r['packages']} pacotes ({r['direct']} diretos) em {', '.join(r['ecosystems']) or 'nenhum ecossistema reconhecido'}. "
-           f"{len(r['vulnerable'])} com falha conhecida, {len(vulns)} falhas, {sum(bool(v['kev']) for v in vulns)} explorada(s) ativamente, "
-           f"{sum(bool(v['recent']) for v in vulns)} publicada(s) nos últimos {recent} dias.", ""]
+           f"{len(r['vulnerable'])} com falha conhecida, {len(vulns)} falhas, {exploited}, {fresh}.", ""]
     warn = []
     if r["offline"]:
         warn.append("Modo offline: nenhuma fonte foi consultada.")
@@ -637,7 +765,7 @@ def markdown(r, recent, top=None):
     warn += [f"Fonte sem resposta: {s} ({e})." for s, e in r["sources_failed"].items()]
     if any(v["source"] == "npm" for v in vulns):
         warn.append("Falhas vindas do registro do npm, sem número de CVE nem data: abra o aviso de cada uma.")
-    warn += [f"Sem lockfile, versões não verificadas: {f}." for f in r["unlocked"]]
+    warn += [f"Versões exatas incompletas (sem lockfile ou formato não lido), NÃO verificado por inteiro: {f}." for f in r["unlocked"]]
     warn += [f"Não foi possível ler {f}." for f in r["unread"]]
     if r["private_skipped"]:
         warn.append(f"{r['private_skipped']} pacote(s) de registro privado, git ou pasta local ficaram de fora e não foram enviados.")
@@ -676,12 +804,13 @@ def main():
     ap = argparse.ArgumentParser(description="DevSecApp stack check")
     ap.add_argument("--root", default=os.environ.get("CLAUDE_PROJECT_DIR") or ".")
     ap.add_argument("--recent", type=int, default=30, help="days that count as a recent vulnerability")
+    ap.add_argument("--exclude", action="append", default=[], help="private package name or glob, never sent (repeatable)")
     ap.add_argument("--offline", action="store_true", help="inventory only")
     ap.add_argument("--top", type=int, default=20, help="rows shown per table; the file always has all of them")
     ap.add_argument("--json", action="store_true", help="print the full result")
     a = ap.parse_args()
     root = os.path.realpath(a.root)
-    result = check(root, a.recent, a.offline, dt.date.today())
+    result = check(root, a.recent, a.offline, dt.date.today(), a.exclude)
     folder = os.path.join(root, ".devsecapp", "stack")
     os.makedirs(folder, exist_ok=True)
     text = markdown(result, a.recent)

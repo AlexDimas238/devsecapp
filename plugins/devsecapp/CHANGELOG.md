@@ -17,6 +17,12 @@
 - Hook de início de sessão que lembra de consultar o mapa, só em projetos já mapeados.
 - `/devsec-audit`, `code-analyzer` e `code-reviewer` usam o mapa para chegar aos arquivos certos.
 ### Agentes
+- Trabalho em equipe por padrão (`references/team.md`): mínimo de dois agentes por mudança ou análise, quantidade conforme o tamanho, um dono por arquivo e verificação por quem não executou.
+- `coordinator` (Opus): divide, revisa cada entrega, decide e consolida. Decisões importantes são confrontadas por um agente superior, com consenso baseado em evidências (`references/decisions.md`).
+- Autonomia na branch de trabalho: sem perguntas no meio do caminho; o que é reservado ao usuário vem reunido no final. `"autonomy": "ask"` volta a pedir aprovação por etapa.
+- Novos: `scout` (Haiku, coleta), `builder` (Sonnet, implementação) e `architect` (Fable, decisões difíceis).
+- Segurança e validação seguem no Opus, com esforço alto. O Fable não recebe trabalho de segurança.
+- `"fable": "off"` e `"max_agents"` em `.devsecapp/config.json`.
 - `code-reviewer`: revisão em dois eixos, qualidade e especificação, com as regras `spec-missing`, `spec-mismatch` e `spec-extra`, e lista de sinais de manutenção difícil.
 - `code-analyzer`: avaliação de profundidade dos módulos e teste da remoção.
 - `system-tester`: critérios de teste que vale manter e cobertura por tipo de componente.

@@ -170,6 +170,40 @@ class PreCommit(Base):
         leak = subprocess.run(["git", "commit", "-qm", "y"], cwd=self.dir, capture_output=True, text=True, env=self.env)
         self.assertNotEqual(leak.returncode, 0)
 
+    def test_secret_is_found_in_the_index_and_in_renames(self):
+        key = "AKIA" + "IOSFODNN7EXAMPLQ"
+        for src, dst in (("hooks/scripts/secret-guard.sh", "secret-guard.sh"), ("templates/pre-commit-secrets.sh", "pre-commit-secrets.sh")):
+            os.makedirs(os.path.join(self.dir, ".devsecapp"), exist_ok=True)
+            shutil.copy(os.path.join(PLUGIN, src), os.path.join(self.dir, ".devsecapp", dst))
+        run = lambda: subprocess.run(["bash", ".devsecapp/pre-commit-secrets.sh"], cwd=self.dir, env=self.env, capture_output=True, text=True)
+        self.write("old.ts", "const a = 1\n" * 60)
+        self.git("add", "old.ts")
+        self.assertEqual(run().returncode, 0)
+        self.git("commit", "-qm", "base")
+        self.git("mv", "old.ts", "novo nome.ts")
+        self.write("novo nome.ts", "const a = 1\n" * 60 + f'const k = "{key}"\n')
+        self.git("add", "-A", "novo nome.ts")
+        self.write("novo nome.ts", "limpo\n")
+        r = run()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("novo nome.ts", r.stderr)
+        self.assertNotIn(key, r.stderr)
+        self.git("reset", "-q", "--hard")
+        self.write('a"b.ts', f'const k = "{key}"\n')
+        self.git("add", 'a"b.ts')
+        self.assertEqual(run().returncode, 1)
+        self.git("reset", "-q", "--hard")
+        self.write(".env", "A=1\n")
+        self.git("add", "-f", ".env")
+        self.assertEqual(run().returncode, 1)
+
+    def test_project_inside_a_folder_called_build(self):
+        root = os.path.join(self.dir, "build", "projeto")
+        path = self.write("build/projeto/a.js", "eval(x)\n")
+        r = subprocess.run([sys.executable, GUARD], input=json.dumps({"tool_input": {"file_path": path, "content": "eval(x)\n"}}),
+                           capture_output=True, text=True, env=dict(self.env, CLAUDE_PROJECT_DIR=root))
+        self.assertEqual(r.returncode, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

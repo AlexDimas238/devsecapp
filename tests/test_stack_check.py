@@ -160,9 +160,82 @@ class StackCheck(unittest.TestCase):
             self.assertIn(key, p)
             self.assertEqual(p[key]["direct"], direct, key)
         self.assertEqual(len(p), 13)
-        self.assertEqual(sc.Inventory(self.dir).scan().unlocked, ["a/requirements.txt"])
+        self.assertEqual(sc.Inventory(self.dir).scan().unlocked, ["a/requirements.txt", "i/pom.xml"])
 
-    def test_versions(self):
+    def test_private_packages_are_not_collected(self):
+        self.write("a/package.json", {"dependencies": {"@corp/x": "1", "ok": "1"}})
+        self.write("a/pnpm-lock.yaml", "packages:\n\n  '@corp/x@1.0.0':\n    resolution: {tarball: https://npm.corp.local/x.tgz}\n\n  ok@1.0.0:\n    resolution: {integrity: z}\n")
+        self.write("b/.npmrc", "@fechado:registry=https://npm.corp.local/\n")
+        self.write("b/package-lock.json", {"packages": {"": {}, "node_modules/@fechado/y": {"version": "1.0.0"}}})
+        self.write("c/.yarnrc.yml", 'npmScopes:\n  outro:\n    npmRegistryServer: "https://npm.corp.local"\n')
+        self.write("c/yarn.lock", '"@outro/z@npm:^1.0.0":\n  version: 1.0.0\n  resolution: "@outro/z@npm:1.0.0"\n')
+        self.write("d/requirements.txt", "--index-url https://pypi.corp.local/simple\nsegredo==1.0\n")
+        self.write("e/Gemfile.lock", "GEM\n  remote: https://gems.corp.local/\n  specs:\n    interna (1.0)\n\nGEM\n  remote: https://rubygems.org/\n  specs:\n    rack (2.0.0)\n")
+        self.write("f/composer.lock", {"packages": [{"name": "corp/x", "version": "1.0", "dist": {"url": "https://git.corp.local/x"}},
+                                                    {"name": "pub/y", "version": "1.0", "dist": {"url": "x"}, "notification-url": "https://packagist.org/downloads/"}]})
+        self.write("g/pubspec.lock", 'packages:\n  interno:\n    dependency: "direct main"\n    description:\n      name: interno\n      url: "https://pub.corp.local"\n    source: hosted\n    version: "1.0.0"\n')
+        self.write("h/go.mod", "module x\n\nrequire (\n\tgithub.com/corp/fechado v1.0.0\n\tgithub.com/a/b v1.0.0\n)\n\nreplace github.com/a/b => github.com/a/b v1.2.3\n")
+        inv = sc.Inventory(self.dir, ["github.com/corp/*"]).scan()
+        self.assertEqual({(n, v) for _, n, v in inv.pkgs}, {("ok", "1.0.0"), ("rack", "2.0.0"), ("pub/y", "1.0"), ("github.com/a/b", "v1.2.3")})
+        self.assertEqual(inv.private, 8)
+
+    def test_nothing_unread_looks_clean(self):
+        self.write("a/build.gradle", "x")
+        self.write("b/pyproject.toml", '[project]\ndependencies = [\n  "django==1.0",\n]\n')
+        self.write("c/Gemfile", "x")
+        self.write("d/package-lock.json", {"packages": {"": {}, "apps/web": {}}})
+        self.write("d/apps/web/package.json", {"dependencies": {"x": "1"}})
+        self.write("d/functions/package.json", {"dependencies": {"lodash": "4.17.0"}})
+        self.assertEqual(sorted(sc.Inventory(self.dir).scan().unlocked), ["a/build.gradle", "b/pyproject.toml", "c/Gemfile", "d/functions/package.json"])
+
+    def test_parser_traps(self):
+        self.write("a/pom.xml", "<dependency><groupId>log</groupId><artifactId>core</artifactId><version>2.14.1</version>"
+                                "<exclusions><exclusion><groupId>junit</groupId><artifactId>junit</artifactId></exclusion></exclusions></dependency>")
+        self.write("b/requirements.txt", "\ufeffdjango==1.0\nflask===0.5\nfoo==1.*\n")
+        self.write("c/pyproject.toml", '[tool.poetry]\ndescription = "idna helper"\n\n[tool.poetry.dependencies]\nrequests = "^2"\n')
+        self.write("c/poetry.lock", '[[package]]\nname = "idna"\nversion = "3.0"\n\n[[package]]\nname = "requests"\nversion = "2.0"\n')
+        self.write("d/Cargo.toml", '[dependencies.tokio]\nversion = "1"\n')
+        self.write("d/Cargo.lock", '[[package]]\nname = "tokio"\nversion = "1.0.0"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\n')
+        self.write("e/package.json", {"dependencies": {"foo": "npm:bar@^1", "lodash": "^4"}})
+        self.write("e/yarn.lock", 'foo@npm:bar@^1:\n  version "1.0.0"\n\nlodash@^3:\n  version "3.0.0"\n\nlodash@^4:\n  version "4.0.0"\n')
+        self.write("f/Pipfile.lock", {"_meta": {"sources": [{"name": "pypi", "url": "https://pypi.org/simple"}]}, "default": {"django": {"version": "==1.0", "index": "pypi"}}})
+        self.write("g/Gemfile.lock", "GEM\n  remote: https://rubygems.org/\n  specs:\n    nokogiri (1.13.0-x86_64-darwin)\n")
+        p = self.inventory()
+        for key, direct in ((("maven", "log:core", "2.14.1"), True), (("pypi", "django", "1.0"), True), (("pypi", "flask", "0.5"), True),
+                            (("pypi", "idna", "3.0"), False), (("pypi", "requests", "2.0"), True), (("cargo", "tokio", "1.0.0"), True),
+                            (("npm", "bar", "1.0.0"), None), (("npm", "lodash", "3.0.0"), False), (("npm", "lodash", "4.0.0"), True),
+                            (("rubygems", "nokogiri", "1.13.0"), False)):
+            self.assertIn(key, p)
+            if direct is not None:
+                self.assertEqual(p[key]["direct"], direct, key)
+        self.assertEqual(len(p), 10)
+
+    def test_suggests_only_published_stable_versions(self):
+        VERSIONS["web"], old = ["1.2.0", "2.0.0-rc.1", "2.0.0", "2.0.1"], VERSIONS["web"]
+        ranges = ADVISORIES["GHSA-aaaa"]["affected"][0]["ranges"]
+        ADVISORIES["GHSA-aaaa"]["affected"][0]["ranges"] = [{"type": "SEMVER", "events": [{"introduced": "0"}, {"fixed": "2.0.0-rc.1"}]}]
+        try:
+            self.write("package-lock.json", LOCK)
+            self.assertEqual(self.run_check()["vulnerable"][0]["fix"], "2.0.0")
+        finally:
+            VERSIONS["web"], ADVISORIES["GHSA-aaaa"]["affected"][0]["ranges"] = old, ranges
+
+    def test_failed_sources_do_not_read_as_zero(self):
+        def no_kev(url, body=None, timeout=0):
+            if "cisa" in url:
+                raise sc.http.client.IncompleteRead(b"x")
+            return fake(url, body)
+        sc.fetch = no_kev
+        self.write("package-lock.json", LOCK)
+        text = sc.markdown(self.run_check(), 30)
+        self.assertIn("exploração ativa NÃO verificada", text)
+        self.assertNotIn("0 explorada(s)", text)
+
+    def test_release_suffixes(self):
+        for v in ("4.1.100.Final", "5.3.18.RELEASE", "32.0.0-jre", "1.0.post1"):
+            self.assertFalse(sc.is_pre(v), v)
+        for v in ("1.0.0-rc.1", "2.0b1", "1.0.dev3", "3.0.0-beta"):
+            self.assertTrue(sc.is_pre(v), v)
         self.assertLess(sc.vkey("1.2.0-beta.2"), sc.vkey("1.2.0-beta.10"))
         self.assertLess(sc.vkey("1.2.0-rc.1"), sc.vkey("1.2"))
         self.assertEqual(sc.vkey("1.2.0"), sc.vkey("v1.2"))

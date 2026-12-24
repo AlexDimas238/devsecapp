@@ -1,7 +1,7 @@
 # Release - repository standard and safe deploy
 
 ## A. Repository standard
-Inspect, then show a table of what exists, what is missing and why it matters. Create only what the user approves; adapt to the stack and keep files short.
+Inspect, then show a table of what exists, what is missing and why it matters. Approval point: on a work branch, create the missing files and show them in the PR; adapt to the stack and keep files short.
 
 | Item | Minimum |
 |---|---|

@@ -16,7 +16,7 @@ Do not go on until you ran it and saw it fail. If you cannot build it, stop, lis
 Remove inputs, data and steps one at a time while it still fails. What remains points at the cause and becomes the regression test.
 
 ## 3. Rank hypotheses
-Write three to five, most likely first, each with a prediction: "if X is the cause, changing Y makes it pass". Show the list; the user may know what changed recently.
+Write three to five, most likely first, each with a prediction: "if X is the cause, changing Y makes it pass". Show the list; the user may know what changed recently, but do not wait for an answer.
 
 ## 4. Test one variable at a time
 Prefer a debugger or a direct query to scattered logs. Mark temporary logs with one unique prefix such as `[DBG-7f3a]`. For slowness, measure a baseline first (profiler, `EXPLAIN ANALYZE`, timings), then change.
