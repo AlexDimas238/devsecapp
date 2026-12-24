@@ -31,8 +31,19 @@
 - `.npmrc` e `.yarnrc` valem só para a própria pasta, e o relatório mostra o nome dos pacotes que a configuração ocultou.
 - Notas do mapa que vieram no repositório aparecem como não confirmadas.
 - `security-auditor` e `/devsec-audit`: em código de terceiros, só leitura, sem testes nem ferramentas do projeto.
+### Auditoria mais funda
+- `references/web-app-checks.md`: comparação entre rotas parecidas, isolamento entre clientes, CSRF, webhook, sessão e cargo revogados, campos indevidos, ações simultâneas, erro que libera acesso, CI, IA e servidores MCP.
+- Seis itens obrigatórios novos no bloco de lacunas, que passa a ter treze.
+- Cobertura: o relatório mostra os arquivos sensíveis que nenhum agente leu.
+- Fraquezas que não se exploram sozinhas aparecem à parte, fora da nota, e uma etapa tenta combiná-las. Busca de variações depois da validação, também a partir de correções antigas.
+### Código enxuto
+- `build`, `builder`, `simplify`, `debug` e `code-reviewer`: usar primeiro o que já existe, corrigir na origem e nunca cortar validação, segurança, acessibilidade ou o que foi pedido.
+- Atalho consciente marcado com `shortcut:` e recolhido pelo roteiro `debt`.
+### Mapa
+- Notas gravadas por vários agentes ao mesmo tempo não se perdem mais.
+- A busca usa o comentário de abertura dos arquivos, e o comando `eval` mede se ela acha o que deveria.
 ### Hooks e pre-commit
-- Novo `risk-guard.py`: 13 regras de código de risco, local, sem rede e sem modelo.
+- Novo `risk-guard.py`: 16 regras de código de risco, local, sem rede e sem modelo.
 - O pre-commit do `/devsec-ci` passa a avisar sobre código de risco, inclusive o digitado à mão (`DEVSECAPP_RISK_STRICT=1` bloqueia).
 - `.lsp.json`: diagnóstico de TypeScript/JavaScript quando `typescript-language-server` está instalado.
 ### Repositório

@@ -18,6 +18,7 @@ files that changed. Stdlib only, no network. Values of environment variables are
 import argparse
 import ast
 import bisect
+import contextlib
 import datetime
 import hashlib
 import json
@@ -31,7 +32,7 @@ import warnings
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import safe_files  # noqa: E402
 
-FORMAT = 1
+FORMAT = 2
 MAX_BYTES = 1_000_000
 MAX_LINE = 600  # longer lines are generated or minified code; only their start is analysed
 SKIP_DIRS = {".git", "node_modules", "vendor", "dist", "build", "out", ".next", ".nuxt", ".venv", "venv",
@@ -201,6 +202,23 @@ def next_route(name):
     return None
 
 
+OPENING = re.compile(r"\A(?:\ufeff|#![^\n]*\n|[\"']use \w+[\"'];?|\s)*((?:(?://|#(?!!)|--)[^\n]*(?:\n[ \t]*)?)+|/\*.*?\*/|\"\"\".*?\"\"\"|\'\'\'.*?\'\'\')", re.S)
+
+
+SECRET = re.compile(r"(?i)(?:passw|senha|secret|segredo|token|credential|credencial|api.?key|chave)\w*[\"']?\s*[:=]|://[^\s/]*:[^\s/]*@|-----BEGIN")
+PLAIN = re.compile(r"^[(\"'`]*[^\W\d_]+(?:[-'’/.][^\W\d_]+)*[)\"'`.,;:!?]*$")
+
+
+def about(raw):
+    """What the file says about itself in its opening comment. Only plain words: keys, addresses and numbers stay out."""
+    m = OPENING.match(raw[:3000])
+    words = re.sub(r"[/#*\"'=-]{2,}|^[ \t]*[#*]", " ", m[1], flags=re.M).split() if m else []
+    if m and SECRET.search(m[1]):
+        return ""
+    text = " ".join(w for w in words if len(w) <= 30 and PLAIN.match(w))[:300]
+    return "" if re.search(r"(?i)copyright|licen[sc]e|eslint|@ts-|coding[:=]|generated", text[:120]) else text
+
+
 def read_facts(name, raw):
     text = Text(raw)
     ext = posixpath.splitext(name)[1].lower()
@@ -239,6 +257,8 @@ def read_facts(name, raw):
     if ext not in (".md", ".mdx", ".css", ".scss", ".json"):
         f["sql"] = sorted({m.lower() for m in SQL_USE.findall(text)})
     f["imports"] = sorted(set(f["imports"]))
+    if ext not in (".md", ".mdx", ".json"):
+        f["about"] = about(raw)
     return {k: v for k, v in f.items() if v}
 
 
@@ -358,9 +378,7 @@ class Map:
         self.index = {} if ".devsecapp/map/index.json" in self.foreign else self._load("index.json") or {}
         if self.index.get("format") != FORMAT:
             self.index = {}
-        self.notes = self._load("notes.json") or {}
-        self.notes.setdefault("files", {})
-        self.notes.setdefault("terms", {})
+        self.load_notes()
 
     def _load(self, name):
         try:
@@ -375,6 +393,27 @@ class Map:
             if not os.path.lexists(guard):
                 safe_files.write_text(guard, self.root, "*\n")  # the map is local: it never enters a commit by accident
             safe_files.write_text(os.path.join(self.dir, name), self.root, text)
+        except OSError as e:
+            sys.exit(f"Não gravei o mapa: {e}")
+
+    def load_notes(self):
+        self.notes = self._load("notes.json") or {}
+        self.notes.setdefault("files", {})
+        self.notes.setdefault("terms", {})
+
+    def record(self, group, key, value):
+        """Agents write at the same time: read again inside the lock, so that no note of another agent is lost."""
+        with self.locked():
+            self.load_notes()
+            self.notes[group][key] = value
+            self.save_notes()
+            self.write_overview()
+
+    @contextlib.contextmanager
+    def locked(self):
+        try:
+            with safe_files.lock(os.path.join(self.dir, ".lock"), self.root):
+                yield
         except OSError as e:
             sys.exit(f"Não gravei o mapa: {e}")
 
@@ -411,8 +450,10 @@ class Map:
             edges = link(self.root, files) if read or removed or not self.index else self.index["edges"]
             self.index = {"format": FORMAT, "built": datetime.datetime.now().astimezone().isoformat(timespec="minutes"),
                           "files": files, "edges": edges}
-            self._save("index.json", json.dumps(self.index, ensure_ascii=False, separators=(",", ":")))
-            self.write_overview()
+            with self.locked():
+                self.load_notes()  # another agent may have saved one since this process started
+                self._save("index.json", json.dumps(self.index, ensure_ascii=False, separators=(",", ":")))
+                self.write_overview()
         return read, removed, len(files)
 
     def uses(self, name):
@@ -514,9 +555,9 @@ def search(m, query, limit):
     for name, f in m.files.items():
         where, note = score(words, name, 1), m.note(name)
         test = 0.6 if re.search(r"(?i)(^|/)(tests?|__tests__|spec|evals?)/|\.(test|spec)\.", name) else 1
-        s = max(where * 1.2, score(words, note, 2))
+        s = max(where * 1.2, score(words, note, 2), score(words, f.get("about", ""), 1.2) + where)
         if s:
-            hits.append((s * test, "arquivo", posixpath.basename(name), f"{name}:1-{f['lines']}", note))
+            hits.append((s * test, "arquivo", posixpath.basename(name), f"{name}:1-{f['lines']}", note or f.get("about", "")[:120]))
         for sym, kind, a, b in f.get("symbols", []):
             s = score(words, sym, 2.5)
             if s:
@@ -536,6 +577,39 @@ def search(m, query, limit):
     hits.sort(key=lambda h: (-h[0], h[3], h[2]))
     best = hits[0][0] if hits else 0
     return [h for h in hits if h[0] >= best * 0.3][:limit]
+
+
+def evaluate(m, golden, k):
+    """How often the expected file is among the first k found, and how high it comes."""
+    cases = []
+    try:
+        with open(golden, encoding="utf-8-sig") as fh:
+            for number, line in enumerate(fh, 1):
+                if line.strip():
+                    c = json.loads(line)
+                    cases.append({"query": str(c["query"]), "expected": posixpath.normpath(str(c["expected"]))})
+    except OSError as e:
+        sys.exit(f"Não li {golden}: {e}")
+    except (ValueError, KeyError, TypeError):
+        sys.exit(f'{golden}, linha {number}: esperava {{"query": "...", "expected": "caminho/do/arquivo"}}')
+    if not cases:
+        sys.exit(f"Nenhuma pergunta em {golden}.")
+    found, inverse, misses = 0, 0.0, []
+    for c in cases:
+        files = []
+        for _, kind, _, at, _ in search(m, c["query"], 200):
+            for name in (at.split(", ") if kind == "termo" else [at]):
+                name = re.sub(r":\d+(-\d+)?$", "", name)
+                if name in m.files and name not in files:
+                    files.append(name)
+        rank = files.index(c["expected"]) + 1 if c["expected"] in files else None
+        found += bool(rank and rank <= k)
+        inverse += 1 / rank if rank else 0
+        if rank != 1:
+            misses.append((rank, c, files[:3]))
+    print(f"{found} de {len(cases)} nos {k} primeiros ({found / len(cases):.0%}) · posição média recíproca {inverse / len(cases):.2f}")
+    for rank, c, got in sorted(misses, key=lambda x: -(x[0] or 999)):
+        print(f"{'não achou' if not rank else f'{rank}º'}: {c['query']}\n  esperado {c['expected']}\n  veio     {', '.join(got) or '-'}")
 
 
 def pick(m, name):
@@ -590,6 +664,9 @@ def main():
     p.add_argument("text")
     p.add_argument("--at", nargs="*", default=[])
     sub.add_parser("todo").add_argument("-n", type=int, default=20)
+    p = sub.add_parser("eval")
+    p.add_argument("golden", help='one JSON per line: {"query": "...", "expected": "path/of/file"}')
+    p.add_argument("-k", type=int, default=5)
     sub.add_parser("hint")
     a = ap.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
@@ -614,6 +691,8 @@ def main():
             print(f"{at}  [{kind}] {name}" + (f" - {text}" if text else ""))
         if not hits:
             print("Nada no mapa. Procure com grep e registre o que achar com: term <nome> <explicação> --at <arquivo>")
+    elif a.cmd == "eval":
+        evaluate(m, a.golden, max(1, a.k))
     elif a.cmd == "show":
         n = pick(m, a.file)
         f = m.files[n]
@@ -637,14 +716,10 @@ def main():
         print(f"{len(rows)} arquivo(s) podem ser afetados. Ligações dinâmicas não aparecem; confirme com grep.")
     elif a.cmd == "note":
         n = pick(m, a.file)
-        m.notes["files"][n] = {"text": " ".join(a.text.split())[:300], "sha": m.files[n]["sha"]}
-        m.save_notes()
-        m.write_overview()
+        m.record("files", n, {"text": " ".join(a.text.split())[:300], "sha": m.files[n]["sha"]})
     elif a.cmd == "term":
         at = [x if ":" in x else pick(m, x) for x in a.at]
-        m.notes["terms"][a.name.strip()] = {"text": " ".join(a.text.split())[:400], "at": at}
-        m.save_notes()
-        m.write_overview()
+        m.record("terms", a.name.strip(), {"text": " ".join(a.text.split())[:400], "at": at})
     elif a.cmd == "todo":
         deg = m.degree()
         code = [n for n, f in m.files.items() if (f.get("symbols") or f.get("routes")) and

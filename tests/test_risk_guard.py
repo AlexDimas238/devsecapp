@@ -34,6 +34,16 @@ RISKY = [
     ("a.sql", "DROP TABLE pessoas;", "destructive-sql"),
     ("a.sql", "delete from pessoas;", "destructive-sql"),
     ("a.yml", 'run: echo "${{ github.event.issue.title }}"', "ci-injection"),
+    ("a.yml", "  pull_request_target:", "ci-privileged"),
+    ("a.yml", "on: [push, pull_request_target]", "ci-privileged"),
+    ("a.yml", 'run: echo "V=${{ steps.x.outputs.v }}" >> $GITHUB_ENV', "ci-env-file"),
+    ("a.yml", "- uses: tj-actions/changed-files@v45", "ci-unpinned"),
+    ("a.yml", "- uses: dono/repo/sub@main", "ci-unpinned"),
+    ("a.yml", '"on": pull_request_target', "ci-privileged"),
+    ("a.yml", "  [push, pull_request_target]", "ci-privileged"),
+    ("a.yml", "  - pull_request_target", "ci-privileged"),
+    ("a.yml", 'run: echo "${{ inputs.v }}" | tee -a $GITHUB_ENV', "ci-env-file"),
+    ("a.yml", "- uses: dono/repo@" + "a" * 40 + "-x", "ci-unpinned"),
 ]
 SAFE = [
     ("a.ts", 'db.query("select * from users where id = $1", [id])'),
@@ -53,6 +63,14 @@ SAFE = [
     ("a.sql", "create policy p on t using (auth.uid() = user_id);"),
     ("a.sql", "delete from pessoas where id = 1;"),
     ("a.md", "eval(input)"),
+    ("a.yml", "- uses: actions/checkout@v4"),
+    ("a.yml", "- uses: ./.github/actions/x"),
+    ("a.yml", "- uses: Actions/checkout@v4"),
+    ("a.yml", "on: push # not pull_request_target"),
+    ("a.yml", "  pull_request_target-x:"),
+    ("a.yml", "run: echo 'see uses: foo/bar@v1'"),
+    ("a.yml", "- uses: dono/repo@" + "a" * 40 + " # v1"),
+    ("a.yml", 'run: echo "NODE_ENV=test" >> $GITHUB_ENV'),
     ("a.js", "eval(x) // devsecapp:allow-risk"),
 ]
 

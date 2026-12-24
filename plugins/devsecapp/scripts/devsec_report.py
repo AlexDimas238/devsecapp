@@ -53,6 +53,12 @@ GAP_ITEMS = {
     "rls-permissive": "RLS permissiva / service_role exposta (CWE-284)",
     "storage-public": "Storage público (CWE-552)",
     "rate-limit": "Rate limit e DoS (CWE-770/CWE-799)",
+    "tenant-scope": "Isolamento entre clientes (CWE-639)",
+    "csrf": "CSRF em ações com cookie (CWE-352)",
+    "webhook": "Webhook: assinatura e repetição (CWE-347/CWE-294)",
+    "session-lifecycle": "Sessão e cargo revogados (CWE-613)",
+    "mass-assignment": "Campo que o usuário não deveria alterar (CWE-915)",
+    "ci-trust": "Código externo no CI (CWE-829)",
     "prompt-injection": "Prompt injection (OWASP LLM01)",
     "llm-output": "Saída de LLM sem validação / alucinação (OWASP LLM05, LLM09)",
     "slopsquatting": "Slopsquatting / dependência inexistente",
@@ -63,7 +69,8 @@ GAP_ALIASES = {"✅": "ok", "pass": "ok", "⚠️": "partial", "warn": "partial"
 GAP_RANK = {"fail": 0, "partial": 1, "ok": 2, "na": 3}
 SARIF_LEVEL = {"critical": "error", "high": "error", "medium": "warning", "low": "note", "info": "note"}
 SARIF_SCORE = {"critical": "9.5", "high": "8.0", "medium": "5.5", "low": "3.0", "info": "0.0"}
-BLOCK_RE = re.compile(r"```(devsecapp-findings|devsecapp-validation|devsecapp-gaps)[^\n]*\n(.*?)```", re.S)
+NOT_OPEN = ("refuted", "weakness")  # not a problem by itself: out of the grade, SARIF and main table
+BLOCK_RE = re.compile(r"```(devsecapp-findings|devsecapp-validation|devsecapp-gaps|devsecapp-coverage)[^\n]*\n(.*?)```", re.S)
 
 
 def _load(path, default=None):
@@ -124,6 +131,10 @@ def fingerprint(f):
 
 def normalize(f):
     f = dict(f)
+    for key in ("file", "rule", "title", "category"):
+        if f.get(key) is not None:
+            f[key] = str(f[key])
+    f["refs"] = [str(r) for r in f["refs"]] if isinstance(f.get("refs"), list) else []
     sev = str(f.get("severity", "info")).lower()
     f["severity"] = sev if sev in SEV_RANK else "info"
     f["file"] = _norm_path(f.get("file"))
@@ -140,7 +151,7 @@ def normalize(f):
 
 # ---------------------------------------------------------------- extract
 def cmd_extract(a):
-    findings, validation, gaps, errors = [], [], [], []
+    findings, validation, gaps, coverage, errors = [], [], [], [], []
     paths = []
     for pattern in a.inputs:
         paths.extend(sorted(glob.glob(pattern)) or [pattern])
@@ -153,14 +164,19 @@ def cmd_extract(a):
             except json.JSONDecodeError as e:
                 errors.append(f"{path}: invalid JSON in {kind} block ({e})")
                 continue
-            if isinstance(data, dict):
-                data = [data]
-            {"devsecapp-findings": findings, "devsecapp-validation": validation, "devsecapp-gaps": gaps}[kind].extend(data)
+            data = [data] if isinstance(data, dict) else data
+            if not isinstance(data, list) or not all(isinstance(x, dict) for x in data):
+                errors.append(f"{path}: {kind} block is not a list of objects; objects kept, the rest ignored")
+                data = [x for x in data if isinstance(x, dict)] if isinstance(data, list) else []
+            {"devsecapp-findings": findings, "devsecapp-validation": validation, "devsecapp-gaps": gaps,
+             "devsecapp-coverage": coverage}[kind].extend(data)
     _dump(findings, a.out)
     if a.validation_out:
         _dump(validation, a.validation_out)
     if getattr(a, "gaps_out", None):
         _dump(merge_gaps(gaps), a.gaps_out)
+    if getattr(a, "coverage_out", None):
+        _dump(coverage, a.coverage_out)
     for e in errors:
         print("warning:", e, file=sys.stderr)
     print(f"extracted {len(findings)} findings, {len(validation)} validations from {len(paths)} files", file=sys.stderr)
@@ -168,6 +184,8 @@ def cmd_extract(a):
 
 # ---------------------------------------------------------------- merge
 def _overlaps(a, b, window=5):
+    if a.get("sources") or b.get("sources"):  # a chain sits on the line of one of its links, but is another finding
+        return False
     return a["file"] == b["file"] and abs(a["line"] - b["line"]) <= window and (
         (a.get("rule") and a.get("rule", "").lower() == (b.get("rule") or "").lower())
         or bool(set(a.get("refs", [])) & set(b.get("refs", [])) & {r for r in a.get("refs", []) if r.startswith("CWE-")})
@@ -178,7 +196,7 @@ def merge_findings(raw, validation=None, threshold=80):
     items = [normalize(f) for f in raw]
     merged = []
     for f in sorted(items, key=lambda x: SEV_RANK[x["severity"]]):
-        dup = next((m for m in merged if m["fingerprint"] == f["fingerprint"] or _overlaps(m, f)), None)
+        dup = next((m for m in merged if (m["fingerprint"] == f["fingerprint"] and m.get("sources") == f.get("sources")) or _overlaps(m, f)), None)
         if dup:
             agents = set(dup.get("agents", [dup.get("agent")])) | {f.get("agent")}
             dup["agents"] = sorted(a for a in agents if a)
@@ -188,17 +206,26 @@ def merge_findings(raw, validation=None, threshold=80):
             continue
         f["agents"] = [f.get("agent")] if f.get("agent") else []
         merged.append(f)
-    by_id = {v.get("id"): v for v in (validation or [])}
+    # Two agents may use the same id, so the fingerprint decides. The id alone counts only when nobody else has it.
+    answers = [v for v in validation or [] if isinstance(v, dict)]
+    by_print = {v["fingerprint"]: v for v in answers if v.get("fingerprint")}
+    by_id = {v.get("id"): v for v in answers if not v.get("fingerprint")}
+    ids = [f.get("id") for f in merged]
     for f in merged:
-        v = by_id.get(f.get("id"))
+        v = by_print.get(f["fingerprint"]) or (by_id.get(f.get("id")) if ids.count(f.get("id")) == 1 else None)
         if v is None:
             f.setdefault("confidence", None)
             f.setdefault("verdict", "unvalidated")
             continue
-        f["confidence"] = int(v.get("confidence", 0))
-        f["verdict"] = v.get("verdict") or ("confirmed" if f["confidence"] >= threshold else "plausible" if f["confidence"] >= 50 else "refuted")
+        try:
+            f["confidence"] = max(0, min(100, int(float(str(v.get("confidence")).strip(" %")))))
+        except ValueError:  # an answer without a readable score is no answer
+            f["confidence"], f["verdict"] = None, "unvalidated"
+            continue
+        f["verdict"] = str(v.get("verdict") or "").strip().lower() or ("confirmed" if f["confidence"] >= threshold else "plausible" if f["confidence"] >= 50 else "refuted")
         f["validation_reason"] = v.get("reason", "")
-        if v.get("severity") in SEV_RANK and v["severity"] != f["severity"]:
+        f.update({k: v[k] for k in ("needs", "gives") if v.get(k)})
+        if isinstance(v.get("severity"), str) and v["severity"] in SEV_RANK and v["severity"] != f["severity"]:
             f["original_severity"] = f["severity"]
             f["severity"] = v["severity"]
     merged.sort(key=lambda x: (SEV_RANK[x["severity"]], -(x.get("confidence") or 0), x["file"], x["line"]))
@@ -228,17 +255,17 @@ def cmd_baseline(a):
             continue
         f["status"] = "existing" if f["fingerprint"] in known else "new"
         kept.append(f)
-    current = {f["fingerprint"] for f in kept if f.get("verdict") != "refuted"}
+    current = {f["fingerprint"] for f in kept if f.get("verdict") not in NOT_OPEN}
     fixed = [dict(known[fp], fingerprint=fp) for fp in known if fp not in current and fp not in accepted]
     _dump(kept, a.findings)
-    live = [f for f in kept if f.get("verdict") != "refuted"]
+    live = [f for f in kept if f.get("verdict") not in NOT_OPEN]
     summary = {"new": sum(f["status"] == "new" for f in live), "existing": sum(f["status"] == "existing" for f in live),
                "fixed": fixed, "suppressed_accepted": suppressed}
     if a.update:
         now = _now()
         fps = {}
         for f in kept:
-            if f.get("verdict") == "refuted":
+            if f.get("verdict") in NOT_OPEN:
                 continue
             prev = known.get(f["fingerprint"], {})
             fps[f["fingerprint"]] = {"title": f.get("title"), "file": f.get("file"), "severity": f["severity"],
@@ -264,7 +291,7 @@ def compute_score(findings, threshold=80, agents_run=None):
     active = set(DIMENSIONS)
     if agents_run:
         active = {d for a in agents_run for d in AGENT_DIMS.get(a.strip(), [])} or active
-    counted = [f for f in findings if f.get("verdict") != "refuted"
+    counted = [f for f in findings if f.get("verdict") not in NOT_OPEN
                and (f.get("confidence") is None or f["confidence"] >= threshold)]
     dims = {}
     for key, label in DIMENSIONS.items():
@@ -305,7 +332,7 @@ def cmd_score(a):
 def to_sarif(findings, threshold=80, include_unvalidated=True):
     rules, results = {}, []
     for f in findings:
-        if f.get("verdict") == "refuted":
+        if f.get("verdict") in NOT_OPEN:
             continue
         conf = f.get("confidence")
         if conf is not None and conf < threshold:
@@ -389,6 +416,47 @@ def render_gaps(gaps):
     return L + [""]
 
 
+# ---------------------------------------------------------------- coverage
+SENSITIVE = re.compile(r"(?i)auth|login|session|senha|password|permiss|role|admin|webhook|payment|pagamento|checkout|middleware|proxy\.|token|upload|"
+                       r"\.github/workflows|migrations?/|\.rules$")
+
+
+def render_coverage(blocks, root):
+    """What the agents say they read against the project's files. What nobody read is shown, never assumed fine."""
+    L = ["## Cobertura", ""]
+    blocks = [b for b in blocks or [] if isinstance(b, dict)]
+    if not blocks:
+        return L + ["Nenhum agente informou o que leu. Não conclua que o restante está seguro.", ""]
+    listed = lambda key: [x for b in blocks for x in (b.get(key) if isinstance(b.get(key), list) else [])]
+    top = os.path.abspath(root).replace(os.sep, "/") + "/"
+    def clean(x):
+        x = _norm_path(x.strip().strip("`"))
+        return re.sub(r":\d+$", "", x[len(top):] if x.startswith(top) else x)
+
+    # "file:1-80" is a partial reading: it does not count as read in full
+    done = {clean(x) for x in listed("read") if isinstance(x, str) and not re.search(r":\d+-\d+`?$", x.strip())}
+    try:
+        index = json.loads(safe_files.read_text(os.path.join(root, ".devsecapp", "map", "index.json"), root)).get("files", {})
+    except (OSError, ValueError, AttributeError):
+        index = {}
+    index = {n: f for n, f in index.items() if isinstance(f, dict)} if isinstance(index, dict) else {}
+    code = {n for n, f in index.items() if f.get("symbols") or f.get("routes") or SENSITIVE.search(n)}
+    if code:
+        left = sorted(code - done, key=lambda n: (not index[n].get("routes"), not SENSITIVE.search(n), n))
+        first = [n for n in left if index[n].get("routes") or SENSITIVE.search(n)]
+        L += [f"Lidos por inteiro, segundo os agentes: {len(code & done)} de {len(code)} arquivos de código. O restante **não foi verificado**.", ""]
+        if first:
+            L += [f"Sensíveis que ninguém leu ({len(first)}):", ""] + [f"- `{n}`" for n in first[:30]]
+            L += [f"- e mais {len(first) - 30}"] if len(first) > 30 else []
+            L.append("")
+    else:
+        L += [f"{len(done)} arquivos lidos por inteiro, segundo os agentes. Sem o mapa do projeto, não há como dizer quanto faltou.", ""]
+    skipped = [x for x in listed("skipped") if isinstance(x, dict)]
+    if skipped:
+        L += ["Deixado de fora:", ""] + [f"- {x.get('area', '—')}: {x.get('reason', 'sem motivo informado')}" for x in skipped] + [""]
+    return L
+
+
 # ---------------------------------------------------------------- report
 ICON = {"critical": "🔴", "high": "🟠", "medium": "🟡", "low": "⚪", "info": "·"}
 
@@ -398,8 +466,8 @@ def cmd_report(a):
     score = _load(a.score, None) or compute_score(findings, a.threshold)
     baseline = _load(a.baseline_summary, {}) or {}
     th = score.get("threshold", a.threshold)
-    main = [f for f in findings if f.get("verdict") != "refuted" and (f.get("confidence") is None or f["confidence"] >= th)]
-    review = [f for f in findings if f.get("verdict") != "refuted" and f.get("confidence") is not None and 50 <= f["confidence"] < th]
+    main = [f for f in findings if f.get("verdict") not in NOT_OPEN and (f.get("confidence") is None or f["confidence"] >= th)]
+    review = [f for f in findings if f.get("verdict") not in NOT_OPEN and f.get("confidence") is not None and 50 <= f["confidence"] < th]
     refuted = [f for f in findings if f.get("verdict") == "refuted"]
     L = [f"# DevSecApp — {a.target}", "",
          f"{score['generated']} · DevSecApp {VERSION} · limite de confiança {th}", "",
@@ -417,6 +485,7 @@ def cmd_report(a):
         L.append(f"| {d['label']} | {d['grade']} | {c['critical']} | {c['high']} | {c['medium']} | {c['low']} |")
     L.append("")
     L += render_gaps(_load(getattr(a, "gaps", None), []) or [])
+    L += render_coverage(_load(a.coverage, None), a.root)
     L += ["## Achados", "", "| # | Sev | Conf | Status | Área | Local | Achado | Agentes |", "|---|---|---|---|---|---|---|---|"]
     for i, f in enumerate(main, 1):
         conf = "—" if f.get("confidence") is None else str(f["confidence"])
@@ -430,11 +499,18 @@ def cmd_report(a):
               f"- **Como verificar:** {f.get('verify', '')}"]
         if f.get("validation_reason"):
             L.append(f"- **Validador:** {f['validation_reason']}")
-        L.append(f"- Fingerprint: `{f['fingerprint']}`")
+        if f.get("sources"):
+            L.append(f"- **Combina:** {' → '.join(map(str, f['sources']))}")
+        L.append(f"- Id: {f.get('id', '—')} · Fingerprint: `{f['fingerprint']}`")
         L.append("")
     if review:
         L += ["## Precisa de revisão humana (confiança 50–%d)" % (th - 1), ""]
         L += [f"- {ICON[f['severity']]} `{f['file']}:{f['line']}` — {f.get('title', '')} ({f['confidence']}): {f.get('validation_reason', '')}" for f in review]
+        L.append("")
+    weak = [f for f in findings if f.get("verdict") == "weakness"]
+    if weak:
+        L += ["## Fraquezas que não se exploram sozinhas", "", "Fora da nota. Importam quando outra falha entrega o que falta.", ""]
+        L += [f"- {f.get('id', '')} `{f['file']}:{f['line']}` — {f.get('title', '')}. Precisa de: {f.get('needs', '—')}. Entrega: {f.get('gives', '—')}." for f in weak]
         L.append("")
     if baseline.get("fixed"):
         L += ["## Corrigidos desde a última execução", ""] + [f"- ✅ {x.get('title')} (`{x.get('file')}`)" for x in baseline["fixed"]] + [""]
@@ -730,6 +806,7 @@ def main(argv=None):
 
     s = sub.add_parser("extract"); s.add_argument("inputs", nargs="+"); s.add_argument("--out", default="-")
     s.add_argument("--validation-out"); s.add_argument("--gaps-out", help="write the merged devsecapp-gaps block")
+    s.add_argument("--coverage-out", help="write the devsecapp-coverage blocks")
     s.set_defaults(fn=cmd_extract)
 
     s = sub.add_parser("merge"); s.add_argument("--findings", required=True); s.add_argument("--validation")
@@ -747,6 +824,7 @@ def main(argv=None):
 
     s = sub.add_parser("report"); s.add_argument("--findings", required=True); s.add_argument("--score")
     s.add_argument("--baseline-summary"); s.add_argument("--gaps", help="gaps.json (BaaS / Abuse / AI block)")
+    s.add_argument("--coverage", help="coverage.json"); s.add_argument("--root", default=".", help="project root, to compare with its map")
     s.add_argument("--target", default="project")
     s.add_argument("--threshold", type=int, default=80); s.add_argument("--out", default="-"); s.set_defaults(fn=cmd_report)
 

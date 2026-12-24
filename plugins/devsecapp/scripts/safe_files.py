@@ -3,10 +3,19 @@
 A cloned project can hold links that point outside it, named pipes, and git settings that start programs.
 Nothing here follows a link below the project root, opens anything but regular files, or overwrites through a link.
 """
+import contextlib
+import errno
 import os
 import stat
 import subprocess
 import tempfile
+import time
+
+try:
+    import fcntl
+except ImportError:  # Windows
+    fcntl = None
+    import msvcrt
 
 
 class Refused(OSError):
@@ -60,6 +69,33 @@ def write_text(path, root, text):
         if os.path.exists(tmp):
             os.unlink(tmp)
         raise
+
+
+@contextlib.contextmanager
+def lock(path, root):
+    """One process at a time. The system releases it if the process dies, so it never stays stuck."""
+    folder = os.path.dirname(os.path.abspath(path))
+    check(path, root)
+    os.makedirs(folder, exist_ok=True)
+    fd = os.open(path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0), 0o600)
+    try:
+        if fcntl:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+        else:
+            limit = time.monotonic() + 60
+            while True:
+                try:
+                    msvcrt.locking(fd, msvcrt.LK_LOCK, 1)  # gives up after ten seconds
+                    break
+                except OSError as e:
+                    if e.errno not in (errno.EACCES, errno.EDEADLK) or time.monotonic() > limit:
+                        raise
+        yield
+    finally:
+        if not fcntl:
+            with contextlib.suppress(OSError):
+                msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+        os.close(fd)
 
 
 def git(folder, *args):

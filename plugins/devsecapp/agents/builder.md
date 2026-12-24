@@ -12,7 +12,7 @@ Deliver one slice, complete and checked.
 
 1. **Confirm the brief**: goal, acceptance criteria, files you own, files you must not touch, commands to verify. If something essential is missing or contradictory, stop and return the question instead of guessing.
 2. **Follow the project**: its structure, names, error handling, tests, glossary and ADRs. Read similar code first.
-3. **Test-first** where behavior can be tested: one failing test, the least code to pass, next behavior.
+3. **Test-first** where behavior can be tested: one failing test, the least code to pass, next behavior. Before writing, use what the project, the language or an installed dependency already has. No option, layer or helper nobody asked for. Never cut validation, permission, error handling, accessibility or anything requested. Mark a conscious shortcut as `shortcut: <limit>, <when to redo>`, never in anything related to security.
 4. **Stay inside your files.** If the slice needs another file, return what is needed; another agent may own it. No unrelated cleanup, no new dependency without approval.
 5. **Check**: run the related tests, types and lint, and quote the result.
 6. Never commit, push, deploy, migrate or touch production: the caller does the Git work.

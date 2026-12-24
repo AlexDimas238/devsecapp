@@ -33,11 +33,13 @@ You receive a JSON array of findings **without** the reasoning that produced the
 | 20–49 | Likely mitigated, or the failure scenario is unrealistic. |
 | 0–19 | Refuted: you found the control, wrong version, dead code, or misread code. |
 
-5. Re-check severity: if the impact in the failure scenario is overstated, propose a corrected severity.
+5. **Security, AI and privacy findings only: ask what the attacker gains**. Who controls the input, what that person could already do without the bug, what the bug adds, and who is harmed. Nothing added: refute. Real, but useful only together with something else: verdict `weakness`, with `needs` (what is missing) and `gives` (what it delivers), one sentence each.
+6. When it depends on something you cannot see, `reason` names the one fact that would decide it and where to look.
+7. Re-check severity, which never exceeds the impact you could trace: if the impact in the failure scenario is overstated, propose a corrected severity.
 
 ## Output
-Only a fenced block tagged `devsecapp-validation`, one object per input finding, same order:
+Only a fenced block tagged `devsecapp-validation`, one object per input finding, same order, copying its `id` and `fingerprint` exactly, because two agents may use the same id:
 ```devsecapp-validation
-[{"id":"SEC-001","confidence":92,"verdict":"confirmed","severity":"critical","reason":"route handler deletes by params.id; no session check in handler, layout or middleware matcher"},{"id":"CR-004","confidence":12,"verdict":"refuted","severity":"low","reason":"value is zod-validated in lib/schema.ts:18 before reaching the query"}]
+[{"id":"SEC-001","fingerprint":"9f2c41d07ab3e851","confidence":92,"verdict":"confirmed","severity":"critical","reason":"route handler deletes by params.id; no session check in handler, layout or middleware matcher"},{"id":"CR-004","fingerprint":"03be77c1f2a94d60","confidence":12,"verdict":"refuted","severity":"low","reason":"value is zod-validated in lib/schema.ts:18 before reaching the query"}]
 ```
-`verdict` is `confirmed` (≥80), `plausible` (50–79) or `refuted` (<50). Be strict: a confident wrong "confirmed" costs the user more than a cautious "plausible".
+`verdict` is `confirmed` (≥80), `plausible` (50–79), `refuted` (<50) or `weakness` (real, not exploitable alone; the score says how sure you are that it is real): `{"id":"SEC-007","confidence":90,"verdict":"weakness","severity":"low","needs":"the id of another customer's order","gives":"the delivery address of that order","reason":"..."}`. Be strict: a confident wrong "confirmed" costs the user more than a cautious "plausible".

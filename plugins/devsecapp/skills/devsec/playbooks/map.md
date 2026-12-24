@@ -18,6 +18,11 @@ After understanding a file or concept that took effort, save it at once:
 
 Write in the user's language, using the words they use to ask. This is what makes "onde fica o cancelamento?" find `voidBooking.ts`. Only confirmed facts; no secrets or personal data. If `GLOSSARY.md` exists, keep the same terms.
 
+Several agents may save at the same time: nothing is lost.
+
+## Is the search good?
+When someone complains that the map does not find things, measure before changing anything. Write 10 to 20 real questions in `.devsecapp/map/perguntas.jsonl`, one per line: `{"query": "onde cancela a reserva", "expected": "src/reserva.ts"}`. `map eval .devsecapp/map/perguntas.jsonl` shows how many came in the first five and which failed. The cure is usually a note or a term in the user's words. Repeat to confirm.
+
 ## First full reading (when the user asks to map the project)
 1. `map build`, then read `.devsecapp/map/MAPA.md`.
 2. `map todo -n 30` lists the most connected files without a note. Read them in batches and write one note each. For a large project, give one area to each `scout`; they return only `file: note` lines and you save them.

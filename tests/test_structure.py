@@ -48,6 +48,23 @@ class Structure(unittest.TestCase):
         for name in self.playbooks:
             self.assertRegex(rows, rf"(?m)^\| [^|]*\b{name[:-3]}\b")
 
+    def test_gap_items_are_the_same_everywhere(self):
+        script = read(PLUGIN, "scripts", "devsec_report.py")
+        items = re.findall(r'^    "([a-z-]+)":', script.split("GAP_ITEMS = {")[1].split("}")[0], re.M)
+        texts = {n: read(PLUGIN, *n.split("/")) for n in ("skills/devsec-audit/SKILL.md", "skills/devsec-audit/references/finding-schema.md")}
+        texts["agents"] = read(PLUGIN, "agents", "security-auditor.md") + read(PLUGIN, "agents", "ai-security-auditor.md")
+        self.assertEqual(len(items), 13)
+        for name, text in texts.items():
+            for item in items:
+                self.assertIn(f"`{item}`", text, name)
+
+    def test_references_to_plugin_files_exist(self):
+        for folder, _, files in os.walk(PLUGIN):
+            for f in files:
+                if f.endswith(".md"):
+                    for ref in re.findall(r"skills/devsec-audit/references/[\w-]+\.md", read(folder, f)):
+                        self.assertTrue(os.path.exists(os.path.join(PLUGIN, ref)), f"{f} -> {ref}")
+
     def test_description_fits_the_limit(self):
         desc = re.search(r"^description: (.+)$", self.router, re.M).group(1)
         self.assertLessEqual(len(desc), 1536)

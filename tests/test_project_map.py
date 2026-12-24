@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -70,6 +71,44 @@ class ProjectMap(unittest.TestCase):
                      ("api/main.py", "api/regras.py", "import"),
                      ("web/index.html", "web/js/tela.js", "import")):
             self.assertIn(edge, self.edges())
+
+    def test_notes_saved_at_the_same_time_are_all_kept(self):
+        for i in range(12):
+            self.write(f"lote/f{i}.py", f"x = {i}\n")
+        self.run_map("build")
+        jobs = [subprocess.Popen([sys.executable, SCRIPT, "note", f"lote/f{i}.py", f"nota {i}"], cwd=self.dir, env=self.env,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for i in range(12)]
+        self.assertEqual([j.wait() for j in jobs], [0] * 12)
+        self.assertEqual(len(json.loads(self.read("notes.json"))["files"]), 12)
+
+    def test_opening_comment_is_searchable_without_secrets(self):
+        self.write("job/a.sh", "#!/usr/bin/env bash\n# Envia o lembrete de aniversário\n# chave " + "Z9" * 20 + "\necho oi\n")
+        for i, line in enumerate(("DB_PASSWORD=Sup3rS3cret!", "use AKIAIOSFODNN7EXAMPLE", "postgres://u:pwzz@db/x", "senha: segredinho")):
+            self.write(f"job/s{i}.ts", f"// {line}\nexport const x = 1\n")
+        self.write("job/b.ts", "// Copyright Fulano, aniversário\nexport const b = 1\n")
+        found = self.run_map("find", "lembrete de aniversario")
+        self.assertIn("job/a.sh", found.splitlines()[0])
+        self.assertNotIn("job/b.ts", found)
+        for secret in ("Z9Z9", "Sup3r", "AKIA", "pwzz", "segredinho"):
+            self.assertNotIn(secret, self.read("index.json"))
+
+    def test_hostile_opening_does_not_slow_down(self):
+        for i in range(60):
+            self.write(f"h/{i}.ts", " " * 2999 + "x1\n")
+        start = time.monotonic()
+        self.run_map("build")
+        self.assertLess(time.monotonic() - start, 4)
+
+    def test_eval_measures_the_search(self):
+        self.write("q.jsonl", '{"query": "cancelar reserva", "expected": "src/services/reserva.ts"}\n{"query": "xyzxyz", "expected": "db/001.sql"}\n')
+        out = self.run_map("eval", "q.jsonl")
+        self.assertIn("1 de 2", out)
+        self.assertIn("não achou: xyzxyz", out)
+        for bad in ("{x", "[1]", '{"query": "a"}'):
+            self.write("q.jsonl", bad)
+            r = subprocess.run([sys.executable, SCRIPT, "eval", "q.jsonl"], cwd=self.dir, env=self.env, capture_output=True, text=True, encoding="utf-8")
+            self.assertIn("linha 1", r.stderr)
+            self.assertNotIn("Traceback", r.stderr)
 
     def test_find_points_to_lines(self):
         first = self.run_map("find", "cancelar", "reserva").splitlines()[0]

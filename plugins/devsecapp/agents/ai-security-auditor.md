@@ -40,6 +40,7 @@ Grep every manifest and the code for the LLM SDKs of **all** languages listed in
 7. **MCP servers/clients**: authentication and per-tool authorization, tool descriptions that could carry hidden instructions, token passthrough, overly broad OAuth scopes, local servers exposed on `0.0.0.0`, untrusted third-party MCP servers.
 8. **Misinformation / overreliance (LLM09)**: model answers driving business decisions — prices, discounts, refunds, permissions/role changes, medical, legal or financial advice — without deterministic checks, grounding with citations, or human review; no disclaimer or feedback path where the answer is user-facing.
 9. **System prompt hardening is not a control**: flag designs that rely only on prompt wording for security; recommend deterministic controls (authZ checks in tool handlers, output encoding, allowlists).
+10. **Part D of `skills/devsec-audit/references/web-app-checks.md`** (plugin root): same controls on every path, approval bound to the action, memory, text inside files, agent configuration that came with the repository, MCP servers.
 
 ## Method
 Recon (Step 0) → trace every flow untrusted text → model → sink/tool → manual review against the checklist → run available scanners (semgrep rules for LLM sinks if present; `npx --no-install promptfoo` red-team configs only against the user's own local endpoint and only if already configured) → variant analysis → triage → fix + verify for each finding.
@@ -59,4 +60,9 @@ Add a section `### Gap checks — prompt injection & LLM output` with the status
 Then a fenced `devsecapp-gaps` block for `/devsec-audit` phase 3b with items `prompt-injection` (OWASP LLM01) and `llm-output` (OWASP LLM05/LLM09), each `{item, status: ok|partial|fail|na, evidence, fix}` — `na` with reason when there is no AI surface:
 ```devsecapp-gaps
 [{"item":"prompt-injection","status":"fail","evidence":"app/api/chat/route.ts:11 — request field persona concatenated into system","fix":"keep system prompt constant; pass persona as a validated enum; delimit user data in the user turn"},{"item":"llm-output","status":"fail","evidence":"app/api/chat/route.ts:15 — model text passed to exec","fix":"remove exec; map model output to an allowlisted tool with server-side authZ and human confirmation"}]
+```
+
+Last, a fenced block tagged `devsecapp-coverage`: files you opened **and read in full** in this run, exact paths, and what you left out with the reason. A search hit or a partial reading does not count. Never fill it from memory:
+```devsecapp-coverage
+{"read":["app/api/users/[id]/route.ts"],"skipped":[{"area":"scripts/legado","reason":"fora do prazo; sem rota pública"}]}
 ```

@@ -75,7 +75,9 @@ Para perguntar sempre, use `"git": "ask"` em `.devsecapp/config.json`. Detalhes 
 
 ## O que veio na 0.4
 - **Multi-linguagem de verdade**: detecção da stack por todos os manifestos, SCA nativo + osv-scanner, semgrep/CodeQL por linguagem, sinks por linguagem, IaC (tflint, kube-linter, cfn-lint, hadolint), shellcheck e mobile.
-- **Gap checks obrigatórios** (fase 3b do `/devsec-audit`), cada um com evidência `arquivo:linha` ou query e correção concreta: RLS ausente, RLS permissiva / `service_role` exposta (Supabase e Firebase), storage público, rate limit e DoS (só revisão estática), prompt injection, saída de LLM sem validação / alucinação e **slopsquatting** (dependência que não existe no registry).
+- **Gap checks obrigatórios** (fase 3b do `/devsec-audit`), cada um com evidência `arquivo:linha` ou query e correção concreta: RLS ausente, RLS permissiva / `service_role` exposta (Supabase e Firebase), storage público, rate limit e DoS (só revisão estática), prompt injection, saída de LLM sem validação / alucinação, **slopsquatting** (dependência que não existe no registry), isolamento entre clientes, CSRF, webhook, sessão e cargo revogados, campos indevidos e código externo no CI.
+- **Cobertura**: o relatório mostra os arquivos sensíveis que nenhum agente leu.
+- **Código enxuto**: usa primeiro o que o projeto, a linguagem ou uma dependência já resolve, sem cortar validação, segurança ou acessibilidade. Atalhos conscientes ficam marcados com `shortcut:`.
 - Relatório com o bloco **"BaaS / Abuse / AI"**: ✅ ok · ⚠️ parcial · ❌ ausente · N/A.
 - Consulta de versões em npm, PyPI, Maven, NuGet, Go, crates.io, Packagist, RubyGems, pub.dev, Hex e deps.dev.
 - Hook de segredos reconhece leitura de env em várias linguagens e bloqueia `service_role` em qualquer prefixo público.

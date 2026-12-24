@@ -58,6 +58,15 @@ RULES = [
     ("ci-injection", (".yml", ".yaml"),
      r"\$\{\{\s*github\.(?:event\.(?:issue|pull_request|comment|review|discussion)[\w.]*\.(?:title|body|ref|label)|head_ref)\s*\}\}",
      "Texto de terceiros dentro do workflow. Passe por env: e use entre aspas no script."),
+    ("ci-privileged", (".yml", ".yaml"),
+     r"""^\s*(?:-\s*)?["']?pull_request_target["']?\s*(?::|$|#)|^\s*["']?on["']?\s*:[^#\n]*\bpull_request_target\b(?!-)|^\s*\[[^\]#\n]*\bpull_request_target\b(?!-)""",
+     "Este gatilho dá segredos e permissão de escrita a PRs de fora. Nunca baixe nem execute o código do PR aqui; prefira pull_request."),
+    ("ci-env-file", (".yml", ".yaml"),
+     r"""\$\{\{\s*(?:github\.event|github\.head_ref|inputs|steps|needs)\b[^\n]*(?:>>|\btee\s+-a)\s*["']?\$\{?(?:env:)?GITHUB_(?:ENV|PATH)\b""",
+     "Valor externo gravado no ambiente das próximas etapas. Não grave texto de fora aqui; use uma saída de etapa validada."),
+    ("ci-unpinned", (".yml", ".yaml"),
+     r"""(?i)^\s*(?:-\s*)?["']?uses["']?\s*:\s*["']?(?!\.|docker:|actions/|github/)[\w.-]+/[\w./-]+@(?![0-9a-f]{40}(?![\w./-]))[\w./-]+""",
+     "Ação de terceiros por tag, que pode mudar de conteúdo. Fixe pelo SHA completo do commit, com a versão em comentário."),
 ]
 COMPILED = [(i, ext, re.compile(rx), msg) for i, ext, rx, msg in RULES]
 SKIP = ("/node_modules/", "/.git/", "/dist/", "/build/", "/.next/", "/vendor/", "/.devsecapp/")

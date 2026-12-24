@@ -22,6 +22,8 @@ Write three to five, most likely first, each with a prediction: "if X is the cau
 Prefer a debugger or a direct query to scattered logs. Mark temporary logs with one unique prefix such as `[DBG-7f3a]`. For slowness, measure a baseline first (profiler, `EXPLAIN ANALYZE`, timings), then change.
 
 ## 5. Fix with proof
+See who else uses the same code (`map impact` and grep). If the mistake is in the shared part, correct it there: patching only the screen that complained leaves the others broken.
+
 Regression test fails, minimal fix, test passes, original scenario passes, full suite passes. If no test can reach the real failure path, say so: that is an architecture finding for `architecture.md`. In guide mode, hand the fix to the user step by step.
 
 ## 6. Clean up
