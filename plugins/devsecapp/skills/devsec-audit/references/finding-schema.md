@@ -60,4 +60,5 @@ When the same item appears more than once, the worst status wins (`fail` > `part
 | `threat-model.md` | yes | current threat model |
 | `fixes.json` | yes | fixes proven by `/devsec-fix` (finding, test file, red/green) |
 | `secret-guard-ignore` | yes | globs the secret hook skips |
+| `handoffs/` | no (gitignore) | notes to continue work in another session (`/devsec`) |
 | `runs/<ts>/` | no (gitignore) | raw agent replies, findings, SARIF, report |

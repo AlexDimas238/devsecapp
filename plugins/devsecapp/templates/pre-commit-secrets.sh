@@ -5,6 +5,16 @@
 set -u
 root="$(git rev-parse --show-toplevel)"
 
+# Risky code in the lines being committed: warns, and blocks only with DEVSECAPP_RISK_STRICT=1.
+risk="$root/.devsecapp/risk-guard.py"
+if [ -f "$risk" ] && command -v python3 >/dev/null 2>&1; then
+  if [ "${DEVSECAPP_RISK_STRICT:-0}" = "1" ]; then
+    python3 "$risk" --staged --strict || exit 1
+  else
+    python3 "$risk" --staged
+  fi
+fi
+
 if command -v gitleaks >/dev/null 2>&1; then
   gitleaks git --pre-commit --staged --redact --no-banner "$root" 2>/dev/null && exit 0
   rc=$?

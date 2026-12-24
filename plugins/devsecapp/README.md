@@ -1,10 +1,55 @@
-# DevSecApp 0.4
+# DevSecApp 0.5
 
 Pacote de **DevSecOps** para projetos web/full-stack. São nove agentes especialistas que você aciona separadamente ou todos de uma vez. A diferença para outros auditores é que o DevSecApp **prova o que diz**: cada achado passa por um validador cego e as correções vêm com um teste que falha antes e passa depois.
 
 Funciona em **qualquer stack**: JS/TS, Python, Java/Kotlin, C#/.NET, Go, Rust, PHP, Ruby, C/C++, Swift, Dart/Flutter, Elixir, Shell, IaC (Terraform, Dockerfile, Kubernetes, CloudFormation) e mobile (Android/iOS), inclusive repositórios poliglotas e monorepos. A matriz [`stack-matrix.md`](skills/devsec-audit/references/stack-matrix.md) diz, por ecossistema, qual scanner, sink, framework de teste, rate limiter, validador, logger e registry usar.
 
-## O que tem de novo na 0.4
+## Um comando só: `/devsec`
+Diga o que você quer em linguagem comum. O `/devsec` escolhe o roteiro, a skill ou o agente certo. Sem pedido, ele olha o projeto e sugere o próximo passo.
+
+| Você quer | Diga, por exemplo |
+|---|---|
+| Planejar e testar uma ideia | `/devsec me questiona sobre esse plano` |
+| Desenhar sistema, API ou banco | `/devsec desenha o módulo de reservas` |
+| Criar uma funcionalidade | `/devsec cria o filtro por data` |
+| Digitar você mesmo, com guia | `/devsec me guia para fazer o cadastro` |
+| Achar a causa de um erro | `/devsec esse erro não sai` |
+| Revisar contra a especificação | `/devsec revisa essa mudança` |
+| Melhorar estrutura ou dívida técnica | `/devsec o que vale refatorar?` |
+| Simplificar código | `/devsec simplifica esse arquivo` |
+| Protótipo ou tela | `/devsec faz um protótipo dessa tela` |
+| Padronizar repositório ou fazer deploy | `/devsec vou fazer deploy` |
+| Tratar um incidente | `/devsec caiu a produção` |
+| Documentar | `/devsec escreve o README` |
+| Resumir o andamento | `/devsec o que andou essa semana?` |
+| Continuar em outro chat | `/devsec prepara a passagem` |
+| Aprender | `/devsec me ensina índices no PostgreSQL` |
+| Auditar e corrigir segurança | `/devsec audita o projeto` |
+
+Os comandos antigos (`/devsec-audit`, `/devsec-fix`, `/devsec-ci`, `/devsec-freshness`, `/devsec-eval`) continuam funcionando.
+
+**Quem digita o código:** em `.devsecapp/config.json`, `"coding_mode": "guide"` faz o DevSecApp explicar e entregar o código exato para você digitar, sem editar seus arquivos. Com `"write"`, ele edita. Se não estiver definido, ele pergunta uma vez.
+
+**Git:** antes de mudar arquivos, ele confere se há repositório e em que branch está.
+
+| Onde está | Commit, push e PR |
+|---|---|
+| `main` (ou outra branch protegida) | só com a sua permissão |
+| Qualquer outra branch | automático |
+| Merge, force push, tag, release | sempre pergunta |
+
+Para perguntar sempre, use `"git": "ask"` em `.devsecapp/config.json`. Detalhes em [`git-policy.md`](references/git-policy.md).
+
+**Limites:** não faz deploy, migração nem ação em produção sem um sim explícito, e não acrescenta assinatura de ferramenta aos commits.
+
+## O que tem de novo na 0.5
+- **`/devsec`**: entrada única com 16 roteiros, carregados só quando usados.
+- **Revisão em dois eixos**: qualidade do código e atendimento à especificação, requisito por requisito.
+- **Verificador de código de risco** (`risk-guard.py`): local, sem rede e sem modelo.
+- **Pre-commit ampliado**: também confere o código digitado à mão.
+- **Erros de TypeScript durante a edição**, se o servidor de linguagem estiver instalado.
+
+## O que veio na 0.4
 - **Multi-linguagem de verdade**: detecção da stack por todos os manifestos, SCA nativo + osv-scanner, semgrep/CodeQL por linguagem, sinks por linguagem, IaC (tflint, kube-linter, cfn-lint, hadolint), shellcheck e mobile.
 - **Gap checks obrigatórios** (fase 3b do `/devsec-audit`), cada um com evidência `arquivo:linha` ou query e correção concreta: RLS ausente, RLS permissiva / `service_role` exposta (Supabase e Firebase), storage público, rate limit e DoS (só revisão estática), prompt injection, saída de LLM sem validação / alucinação e **slopsquatting** (dependência que não existe no registry).
 - Relatório com o bloco **"BaaS / Abuse / AI"**: ✅ ok · ⚠️ parcial · ❌ ausente · N/A.
@@ -46,8 +91,9 @@ Funciona em **qualquer stack**: JS/TS, Python, Java/Kotlin, C#/.NET, Go, Rust, P
 
 | Skill | O que faz |
 |-------|-----------|
+| `/devsec` | Entrada única: entende o pedido e aciona o roteiro, a skill ou o agente certo. |
 | `/devsec-audit` | Auditoria completa: modelo de ameaças → 7 especialistas em paralelo → validação cega → linha de base → nota → relatório + SARIF. Opções: `--diff`, `--quick`, `--threshold N`, `--no-validate`, `--no-freshness`, `--pr`, `--fix`. |
-| `/devsec-fix` | Corrige achados com prova: teste vermelho → correção mínima → teste verde + suíte inteira + reescaneamento. Trabalha numa branch e não faz commit. |
+| `/devsec-fix` | Corrige achados com prova: teste vermelho → correção mínima → teste verde + suíte inteira + reescaneamento. Trabalha numa branch e segue a política de Git. |
 | `/devsec-ci` | Instala o pre-commit de segredos e explica o SARIF e o envio opcional à aba Security do GitHub. Roda local, sem chave de API, sem Claude em CI e sem cobrança. |
 | `/devsec-freshness` | Verifica versões novas de normas, ferramentas e frameworks do projeto, mostra idade e frequência de lançamentos e pede aprovação antes de adotar. Nunca atualiza sozinho. |
 | `/devsec-eval` | Manual, pede confirmação (gasta muitos tokens). Mede a precisão e o recall do próprio plugin no benchmark incluído, no OWASP Juice Shop e no NodeGoat. |
@@ -108,6 +154,16 @@ Depois de cada escrita ou edição do Claude, o hook procura chaves de AWS, GitH
 - Desligar: `DEVSECAPP_SECRET_GUARD=off`.
 - Requer `bash` (no Windows, use Git Bash ou WSL).
 
+## Verificador de código de risco
+Confere só o texto recém-escrito e avisa uma vez por arquivo e regra em cada sessão: SQL montado com texto, comando de shell com variável, HTML sem escape, `eval`, leitura insegura (`pickle`, `yaml.load`), verificação TLS desligada, criptografia fraca, `Math.random` em segredo, JWT sem assinatura, RLS aberta, SQL que apaga dados e injeção em workflow.
+- É uma checagem por padrões: pode errar e não substitui o `/devsec-audit`.
+- Exceção justificada: `devsecapp:allow-risk` na linha, ou caminhos em `.devsecapp/risk-guard-ignore`.
+- Desligar: `DEVSECAPP_RISK_GUARD=off`. Requer `python3`.
+- No pre-commit (`/devsec-ci`) ele só avisa. Para bloquear: `DEVSECAPP_RISK_STRICT=1`.
+
+## TypeScript
+Para ver erros de tipo durante a edição no Claude Code: `npm install -g typescript-language-server typescript`. Sem isso, o resto do plugin funciona normalmente. Se você já usa o plugin `typescript-lsp`, mantenha só um dos dois.
+
 ## Ferramentas opcionais
 Os agentes usam o que estiver instalado e dizem o que faltou: `semgrep`, `gitleaks`, `trufflehog`, `osv-scanner`, `trivy`, `syft`, `hadolint`, `checkov`, `codeql`, `@axe-core/playwright`, `jscpd`, `pip-audit`, `govulncheck`, `cargo-audit`, `bundler-audit`, `dependency-check`, `shellcheck`, `tflint`, `kube-linter`, `cfn-lint`. O relatório usa `python3` (3.8+, só biblioteca padrão).
 
@@ -129,4 +185,4 @@ Claude Code:
 Claude.ai / app: aceite o arquivo `devsecapp.plugin` no chat (botão de instalar). Agentes, skills e o hook ficam disponíveis em qualquer projeto.
 
 ---
-Versão 0.4.0 · Licença MIT · [CHANGELOG](CHANGELOG.md)
+Versão 0.5.0 · Licença MIT · [CHANGELOG](CHANGELOG.md) · [Créditos](THIRD_PARTY_NOTICES.md)

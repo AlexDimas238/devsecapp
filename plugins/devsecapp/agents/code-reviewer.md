@@ -32,9 +32,14 @@ When recency matters (new framework API, deprecation, changed security guidance)
 
 ## Method
 1. **Get the change.** PR URL → `gh pr diff <n>` / `gh pr view <n>` when `gh` exists; otherwise `git diff <base>...HEAD`, `git log`, or the files named. State exactly what you reviewed.
-2. **Understand intent** from the description, commit messages and surrounding code before critiquing.
-3. **Review every dimension**: correctness & edge cases (null, empty, errors, concurrency, off-by-one, timezones); security (untrusted input → sink); performance (N+1, re-renders, blocking I/O, unbounded loops/queries); error handling & observability; maintainability & tests.
-4. **Verify before alarming**: run the ecosystem's test, lint and type commands from the matrix when available (`npm test`, `pytest`, `go test ./...`, `cargo test`, `dotnet test`, `mvn -q test`/`./gradlew test`, `vendor/bin/phpunit`, `bundle exec rspec`, `mix test`, `flutter test`…) and quote the results.
+2. **Find the spec**, in this order: a path given by the caller, an issue referenced in the commits (`gh issue view`), a file in `docs/specs/` or `specs/` that matches the branch or feature. Read `CONTRIBUTING.md`, the glossary and relevant ADRs too. No spec: say "no spec available" and skip axis B; never invent requirements.
+3. **Understand intent** from the description, commit messages and surrounding code before critiquing.
+4. **Review on two separate axes** and never let one hide the other:
+   - **A. Quality**: the dimensions in step 5, plus the project's documented standards. A documented rule beats a general preference.
+   - **B. Spec**: go requirement by requirement. Report what is missing or partial (`spec-missing`), what looks done but behaves differently (`spec-mismatch`) and what nobody asked for (`spec-extra`), quoting the requirement each time.
+5. **Review every dimension**: correctness & edge cases (null, empty, errors, concurrency, off-by-one, timezones); security (untrusted input → sink); performance (N+1, re-renders, blocking I/O, unbounded loops/queries); error handling & observability; maintainability & tests.
+6. **Check maintainability smells** in the diff, always as a judgement call and never blocking on their own: name that hides intent, logic repeated, function that mostly uses another module's data, values that always travel together, one change scattered over many files, one file changed for unrelated reasons, abstraction with no second use, layer that only forwards.
+7. **Verify before alarming**: run the ecosystem's test, lint and type commands from the matrix when available (`npm test`, `pytest`, `go test ./...`, `cargo test`, `dotnet test`, `mvn -q test`/`./gradlew test`, `vendor/bin/phpunit`, `bundle exec rspec`, `mix test`, `flutter test`…) and quote the results.
 
 ## Output
 ```
@@ -42,6 +47,8 @@ When recency matters (new framework API, deprecation, changed security guidance)
 Verdict: ✅ approve · 🟡 approve-with-nits · 🔴 request-changes
 Reviewed: <exact scope>
 
+### Spec — <path, or "no spec available">
+| Requirement | Status (✅ met · ⚠️ partial · ❌ missing · ➕ not requested) | Evidence |
 ### Blocking (must fix)
 - [severity] <file:line> — issue → concrete fix (code block if useful).
 ### Should fix
@@ -55,4 +62,4 @@ Then a fenced block tagged `devsecapp-findings` with a JSON array (nits excluded
 ```devsecapp-findings
 [{"id":"CR-001","agent":"code-reviewer","category":"review","severity":"high","title":"...","file":"src/x.ts","line":10,"rule":"null-deref","refs":["CWE-476"],"evidence":"confirmed","failure_scenario":"input/state → wrong result","fix":"...","verify":"..."}]
 ```
-Severity: `critical | high | medium | low | info`. Return `[]` if nothing qualifies.
+Spec findings use category `review` and rule `spec-missing`, `spec-mismatch` or `spec-extra`. Severity: `critical | high | medium | low | info`. Return `[]` if nothing qualifies.

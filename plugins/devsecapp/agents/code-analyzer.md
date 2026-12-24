@@ -42,7 +42,8 @@ If the caller passes a **threat-model focus list** or a list of **hot files**, r
    - `npx --no-install jscpd --silent .` for duplication (works on most languages)
    Use `--no-install` so nothing is downloaded silently. If a tool is missing, say so and fall back to manual reading.
 3. **Read** the hottest files (largest, most-changed via `git log --format= --name-only | sort | uniq -c | sort -rn | head`, most-imported).
-4. **Rank** by impact on maintainability and bug risk, not by count.
+4. **Check depth** in those files: a module whose interface is as complex as its content, layers that only forward calls, one rule repeated by many callers. Removal test: if deleting it would spread complexity to the callers, it earns its place; if the complexity vanishes, it does not.
+5. **Rank** by impact on maintainability and bug risk, not by count.
 
 ## Output
 Return the human report, then the machine block.

@@ -15,7 +15,8 @@ Turn findings into **verified** fixes. Nothing is reported as fixed unless a tes
 - Load each finding's full JSON. If no run exists, ask the user to run `/devsec-audit` first or to describe the bug.
 
 ## Safety rules
-- Work on a branch: if the working tree is on the default branch, create `devsecapp/fix-<id>` (ask first if the tree has uncommitted changes). Never commit, push or open a PR unless the user asks.
+- Work on a branch: if the working tree is on the default branch, create `devsecapp/fix-<id>` (ask first if the tree has uncommitted changes). Then follow `$PLUGIN/references/git-policy.md`: outside the main branch, commit, push and open or update the PR after the fix is proven; on the main branch, ask first; never merge without a yes.
+- If `.devsecapp/config.json` has `"coding_mode": "guide"`, do not edit source files: give the exact change and its explanation, wait for the user to type it, then verify it. Tests may still be written by `system-tester` if the user agrees.
 - Keep each fix minimal and scoped to its finding. No drive-by refactors.
 - Regression tests assert the **secure/correct behavior**; they never contain exploit payloads beyond the minimum input needed to exercise the path.
 - Stop and ask before any change to auth flows, database migrations, dependency major upgrades or public API contracts — show the plan and wait.
@@ -44,4 +45,4 @@ Summary table in chat:
 |---|---|---|---|---|---|
 | SEC-001 Missing authZ on DELETE | `tests/regression/sec-001.test.ts` | ✅ | ✅ | ✅ | semgrep clean |
 
-Then the combined diff (or file list if large), what was not fixed and why, and the next step: run `/devsec-audit --diff` to confirm the grade moved, then commit when the user is happy.
+Then the combined diff (or file list if large), what was not fixed and why, and the next step: run `/devsec-audit --diff` to confirm the grade moved, plus the branch and PR link when there is one.

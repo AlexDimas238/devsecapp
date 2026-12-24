@@ -43,6 +43,9 @@ jobs:
           bash -n plugins/devsecapp/templates/pre-commit-secrets.sh
           shellcheck -S warning plugins/devsecapp/hooks/scripts/secret-guard.sh plugins/devsecapp/templates/pre-commit-secrets.sh
 
+      - name: Python scripts compile
+        run: python3 -m py_compile plugins/devsecapp/hooks/scripts/risk-guard.py plugins/devsecapp/scripts/devsec_report.py
+
       - name: Unit tests
         run: python3 -W error::ResourceWarning -m unittest discover -s tests -v
 

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.5.0 — 2026-12-24
+### Um comando para todo o ciclo
+- Nova skill `/devsec`: entende o pedido em linguagem comum e aciona o roteiro, a skill ou o agente certo. Sem pedido, analisa o projeto e sugere o próximo passo.
+- 16 roteiros carregados sob demanda: plan, system, build, debug, architecture, debt, simplify, prototype, design, release, incident, docs, status, context, handoff e teach.
+- `coding_mode` em `.devsecapp/config.json`: `guide` (o usuário digita) ou `write` (o assistente edita). Vale também para o `/devsec-fix`.
+- Política de Git (`references/git-policy.md`): na branch principal, commit e push só com permissão; nas demais, commit, push e PR automáticos; merge, force push e tags sempre com confirmação. `"git": "ask"` pergunta sempre.
+### Agentes
+- `code-reviewer`: revisão em dois eixos, qualidade e especificação, com as regras `spec-missing`, `spec-mismatch` e `spec-extra`, e lista de sinais de manutenção difícil.
+- `code-analyzer`: avaliação de profundidade dos módulos e teste da remoção.
+- `system-tester`: critérios de teste que vale manter e cobertura por tipo de componente.
+### Hooks e pre-commit
+- Novo `risk-guard.py`: 13 regras de código de risco, local, sem rede e sem modelo.
+- O pre-commit do `/devsec-ci` passa a avisar sobre código de risco, inclusive o digitado à mão (`DEVSECAPP_RISK_STRICT=1` bloqueia).
+- `.lsp.json`: diagnóstico de TypeScript/JavaScript quando `typescript-language-server` está instalado.
+### Repositório
+- Créditos em `THIRD_PARTY_NOTICES.md`.
+- Removida a pasta `_to_delete`.
+
 ## 0.4.0 — 2026-11-29
 ### Multi-linguagem
 - Nova matriz `skills/devsec-audit/references/stack-matrix.md`: manifesto/lockfile, SCA nativo + osv-scanner, packs do semgrep e linguagem do CodeQL, sinks perigosos, frameworks de teste, lint/tipos, rate limiter, validador de schema, logger, prefixos de env públicos e registry por ecossistema (JS/TS, Python, Java/Kotlin, C#/.NET, Go, Rust, PHP, Ruby, C/C++, Swift, Dart/Flutter, Elixir, Shell, Terraform, Dockerfile, Kubernetes, CloudFormation, Android, iOS), BaaS e SDKs de LLM por linguagem.

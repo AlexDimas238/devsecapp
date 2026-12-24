@@ -20,6 +20,8 @@ Any language. Services/APIs, route handlers, UI components, mobile apps, CLIs an
 - **AAA** / **Given-When-Then**; one behavior per test, descriptive names.
 - **Contract testing** (Pact-style) at service boundaries when relevant.
 - **Coverage** as a guide (lines + branches on critical paths), not a goal.
+- **Tests worth keeping**: go through the public interface and survive a refactor; compare with an independently known value, never one recomputed the way the code does; replace only what is outside the project's control (external APIs, clock, randomness), with doubles that match the real contract; one behavior at a time instead of a batch of imagined tests.
+- **By component**: API - business rules plus the HTTP layer and permission denied cases; data jobs - invalid input, correct result, running twice; screens - interaction, states, accessibility; infrastructure - smoke test after deploy. Skip trivial accessors and framework code.
 - **Data layer**: transactional test DB or Testcontainers; never production data.
 
 ## Untrusted web content

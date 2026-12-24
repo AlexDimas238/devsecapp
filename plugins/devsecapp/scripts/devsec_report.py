@@ -29,7 +29,7 @@ import os
 import re
 import sys
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 SEVERITIES = ["critical", "high", "medium", "low", "info"]
 SEV_RANK = {s: i for i, s in enumerate(SEVERITIES)}
 PENALTY = {"critical": 25, "high": 10, "medium": 4, "low": 1, "info": 0}
@@ -108,7 +108,7 @@ def fingerprint(f):
         _norm_path(f.get("file")),
         _norm_title(f.get("title")),
     ])
-    return hashlib.sha1(key.encode("utf-8")).hexdigest()[:16]
+    return hashlib.sha1(key.encode("utf-8")).hexdigest()[:16]  # identifier, not security; devsecapp:allow-risk
 
 
 def normalize(f):
