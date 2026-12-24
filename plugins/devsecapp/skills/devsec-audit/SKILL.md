@@ -42,8 +42,10 @@ Parse from the user's message (Portuguese or English):
    - `config.json` — `{ "threshold": 80, "skip_agents": [], "extra_focus": [], "coding_mode": "guide" | "write", "git": "auto" | "ask", "protected_branches": [] }`
    - `accepted.json` — risk-accepted fingerprints `[{"fingerprint": "...", "reason": "...", "by": "...", "date": "..."}]`
    - `threat-model.md`, `baseline.json`, `history.json`
-4. Set `RUN=.devsecapp/runs/<UTC timestamp YYYYMMDD-HHMMSS>` and create `$RUN/agents/`.
-5. Suggest adding `.devsecapp/runs/` and `.devsecapp/handoffs/` to `.gitignore` (keep `config.json`, `accepted.json`, `baseline.json`, `history.json`, `threat-model.md` versioned so the team shares them). Ask once; don't edit `.gitignore` without a yes.
+4. Refresh the project map with `python3 "$PLUGIN/scripts/project_map.py" build` and pass `.devsecapp/map/MAPA.md` and the `find`, `show` and `impact` commands to every agent, so each goes straight to the relevant files. The map is an index, not a scope limit: agents still search on their own for what it may miss, and never report a finding from the map alone.
+5. Run `python3 "$PLUGIN/scripts/stack_check.py"` and pass `.devsecapp/stack/stack.json` to `security-auditor` and to phase 0b, so versions and CVEs are looked up once. Repeat its warnings about what was not verified in the report.
+6. Set `RUN=.devsecapp/runs/<UTC timestamp YYYYMMDD-HHMMSS>` and create `$RUN/agents/`.
+7. Suggest adding `.devsecapp/runs/` and `.devsecapp/handoffs/` to `.gitignore` (keep `config.json`, `accepted.json`, `baseline.json`, `history.json`, `threat-model.md` versioned so the team shares them). Ask once; don't edit `.gitignore` without a yes.
 
 ## Phase 0b — Versions in effect (approval, never automatic)
 Run the `/devsec-freshness` procedure (skill `devsecapp:devsec-freshness`) unless `config.json` has `"freshness_check": "off"` or the user passed `--no-freshness`. It checks the standards, scanners and the project's main frameworks for newer versions, shows how long ago each came out and how often it is released, and asks the user to approve using/updating it or to continue without it. Wait for the answers before phase 1 when the user is present; in CI or when nobody answers, continue with the current versions and list the pending decisions at the top of the report.

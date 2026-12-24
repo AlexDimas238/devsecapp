@@ -46,8 +46,10 @@ O dia a dia usa um comando só. Diga o que você quer em linguagem comum:
 | Tratar um incidente | `/devsec caiu a produção` |
 | Documentar | `/devsec escreve o README` |
 | Resumir o andamento | `/devsec o que andou essa semana?` |
+| Mapear o projeto ou achar algo | `/devsec onde fica o cancelamento?` |
 | Continuar em outro chat | `/devsec prepara a passagem` |
 | Aprender | `/devsec me ensina índices no PostgreSQL` |
+| Ver versões, CVEs e atualizar com segurança | `/devsec tem atualização ou CVE nova?` |
 | Auditar e corrigir segurança | `/devsec audita o projeto` |
 
 Também dá para chamar direto:

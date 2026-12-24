@@ -3,9 +3,19 @@
 ## 0.5.0 — 2026-12-24
 ### Um comando para todo o ciclo
 - Nova skill `/devsec`: entende o pedido em linguagem comum e aciona o roteiro, a skill ou o agente certo. Sem pedido, analisa o projeto e sugere o próximo passo.
-- 16 roteiros carregados sob demanda: plan, system, build, debug, architecture, debt, simplify, prototype, design, release, incident, docs, status, context, handoff e teach.
+- 18 roteiros carregados sob demanda: map, update, plan, system, build, debug, architecture, debt, simplify, prototype, design, release, incident, docs, status, context, handoff e teach.
 - `coding_mode` em `.devsecapp/config.json`: `guide` (o usuário digita) ou `write` (o assistente edita). Vale também para o `/devsec-fix`.
 - Política de Git (`references/git-policy.md`): na branch principal, cria uma branch de trabalho antes de mudar arquivos; nela, commit, push e PR automáticos; merge, force push e tags sempre com confirmação. `"git": "ask"` pergunta sempre.
+### Stack, versões e CVEs
+- `scripts/stack_check.py`: inventário por lockfiles (npm, yarn, pnpm, pip, Poetry, uv, Cargo, Go, Composer, Bundler, pub, NuGet, Hex e Maven), linguagens e imagens de container, com consulta ao vivo a OSV.dev, CISA KEV, EPSS, deps.dev e endoflife.date.
+- Calcula a menor versão sem falha conhecida e a consulta de novo antes de sugerir. O que não pôde ser verificado aparece como aviso, nunca como seguro.
+- Roteiro `update`: confere se o projeto usa a parte afetada, propõe o plano, corrige um item por vez segundo a documentação oficial e prova o resultado.
+- `security-auditor`, `/devsec-audit` e `/devsec-freshness` reaproveitam o mesmo resultado.
+### Mapa do projeto
+- `scripts/project_map.py`: índice local de símbolos, rotas, tabelas, títulos e nomes de variáveis, grafo de dependências, notas por arquivo e dicionário de termos. Comandos `build`, `find`, `show`, `deps`, `impact`, `note`, `term` e `todo`.
+- Atualização incremental: só relê o que mudou. Fica em `.devsecapp/map/`, fora do Git, sem valores de variáveis.
+- Hook de início de sessão que lembra de consultar o mapa, só em projetos já mapeados.
+- `/devsec-audit`, `code-analyzer` e `code-reviewer` usam o mapa para chegar aos arquivos certos.
 ### Agentes
 - `code-reviewer`: revisão em dois eixos, qualidade e especificação, com as regras `spec-missing`, `spec-mismatch` e `spec-extra`, e lista de sinais de manutenção difícil.
 - `code-analyzer`: avaliação de profundidade dos módulos e teste da remoção.

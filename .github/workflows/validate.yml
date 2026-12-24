@@ -44,7 +44,7 @@ jobs:
           shellcheck -S warning plugins/devsecapp/hooks/scripts/secret-guard.sh plugins/devsecapp/templates/pre-commit-secrets.sh
 
       - name: Python scripts compile
-        run: python3 -m py_compile plugins/devsecapp/hooks/scripts/risk-guard.py plugins/devsecapp/scripts/devsec_report.py
+        run: python3 -m py_compile plugins/devsecapp/hooks/scripts/risk-guard.py plugins/devsecapp/scripts/devsec_report.py plugins/devsecapp/scripts/project_map.py plugins/devsecapp/scripts/stack_check.py
 
       - name: Unit tests
         run: python3 -W error::ResourceWarning -m unittest discover -s tests -v

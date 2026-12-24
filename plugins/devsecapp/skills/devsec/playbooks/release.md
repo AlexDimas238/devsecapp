@@ -22,7 +22,7 @@ Settings on GitHub or on the host are changed only with an explicit yes for each
 Answer each with evidence, or mark it "not checked":
 1. What is going out: commits and changes since the last release.
 2. Tests, types, lint and build pass on that exact commit.
-3. `devsec-audit --diff --quick` has no open critical or high finding.
+3. `devsec-audit --diff --quick` has no open critical or high finding, and `stack_check.py` shows no P0 or P1 without a decision.
 4. Migrations: reversible or with a written plan, tested on a copy, safe while the old version is still running, backup taken and restorable.
 5. Environment variables exist in the target environment. Check names, never print values.
 6. Behavior tested in a preview or staging environment.

@@ -22,11 +22,32 @@ Diga o que você quer em linguagem comum. O `/devsec` escolhe o roteiro, a skill
 | Tratar um incidente | `/devsec caiu a produção` |
 | Documentar | `/devsec escreve o README` |
 | Resumir o andamento | `/devsec o que andou essa semana?` |
+| Mapear o projeto ou achar algo | `/devsec onde fica o cancelamento?` |
 | Continuar em outro chat | `/devsec prepara a passagem` |
 | Aprender | `/devsec me ensina índices no PostgreSQL` |
+| Ver versões, CVEs e atualizar com segurança | `/devsec tem atualização ou CVE nova?` |
 | Auditar e corrigir segurança | `/devsec audita o projeto` |
 
 Os comandos antigos (`/devsec-audit`, `/devsec-fix`, `/devsec-ci`, `/devsec-freshness`, `/devsec-eval`) continuam funcionando.
+
+**Mapa do projeto:** o projeto é lido por inteiro uma vez, por um script local que não gasta tokens. Ele guarda em `.devsecapp/map/`:
+- funções, classes, tabelas, rotas e títulos de documentos, com arquivo e linhas;
+- o grafo de quem usa quem (imports, chamadas HTTP e tabelas SQL);
+- um dicionário com os termos do negócio e uma nota por arquivo, escritos conforme o trabalho avança.
+
+Cada pedido seguinte consulta o mapa e lê só o trecho indicado. Quando algo muda, só os arquivos alterados são relidos. O mapa fica no seu computador, fora do Git, e não guarda valores de variáveis nem arquivos `.env`. Ele diz onde olhar: o trecho real ainda é lido antes de qualquer afirmação ou mudança.
+
+**Stack, versões e CVEs:** ele identifica as tecnologias pelos lockfiles, Dockerfiles e arquivos de versão, e consulta ao vivo:
+
+| Pergunta | Fonte oficial |
+|---|---|
+| Há falha conhecida nesta versão? | OSV.dev (npm como reserva) |
+| Está sendo explorada agora? | catálogo KEV da CISA |
+| Qual a chance de ser explorada? | EPSS, da FIRST |
+| Há versão nova, e saiu quando? | deps.dev (npm como reserva) |
+| Ainda tem suporte? | endoflife.date |
+
+Depois confere no código se a parte afetada é usada, propõe a **menor versão sem falha conhecida** e o ajuste de código segundo a documentação oficial. Você aprova cada item; a correção é testada numa branch própria. Só nomes e versões de pacotes públicos são enviados. Se uma fonte não responder, ele diz o que ficou sem verificar.
 
 **Quem digita o código:** em `.devsecapp/config.json`, `"coding_mode": "guide"` faz o DevSecApp explicar e entregar o código exato para você digitar, sem editar seus arquivos. Com `"write"`, ele edita. Se não estiver definido, ele pergunta uma vez.
 
@@ -43,7 +64,9 @@ Para perguntar sempre, use `"git": "ask"` em `.devsecapp/config.json`. Detalhes 
 **Limites:** não faz deploy, migração nem ação em produção sem um sim explícito, e não acrescenta assinatura de ferramenta aos commits.
 
 ## O que tem de novo na 0.5
-- **`/devsec`**: entrada única com 16 roteiros, carregados só quando usados.
+- **`/devsec`**: entrada única com 18 roteiros, carregados só quando usados.
+- **Mapa do projeto** (`project_map.py`): lê uma vez, depois vai direto ao arquivo e à linha.
+- **Verificação da stack** (`stack_check.py`): versões, CVEs, exploração ativa, fim de suporte e a menor versão segura.
 - **Revisão em dois eixos**: qualidade do código e atendimento à especificação, requisito por requisito.
 - **Verificador de código de risco** (`risk-guard.py`): local, sem rede e sem modelo.
 - **Pre-commit ampliado**: também confere o código digitado à mão.

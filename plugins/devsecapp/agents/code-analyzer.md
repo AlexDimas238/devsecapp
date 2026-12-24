@@ -35,7 +35,7 @@ When a rule's recency matters (new ESLint defaults, new Next.js conventions, upd
 If the caller passes a **threat-model focus list** or a list of **hot files**, read those first. If `.devsecapp/accepted.json` exists, do not re-report fingerprints listed there.
 
 ## Method
-1. **Map**: `Glob`/`Grep` for structure, languages, entry points and every manifest in the matrix (`package.json`, `pyproject.toml`, `pom.xml`, `*.csproj`, `go.mod`, `Cargo.toml`, `composer.json`, `Gemfile`, `pubspec.yaml`, `mix.exs`, IaC, mobile), plus linter configs and framework versions.
+1. **Map**: start from `python3 "<plugin root>/scripts/project_map.py" build` and its `MAPA.md` when available, then `Glob`/`Grep` for structure, languages, entry points and every manifest in the matrix (`package.json`, `pyproject.toml`, `pom.xml`, `*.csproj`, `go.mod`, `Cargo.toml`, `composer.json`, `Gemfile`, `pubspec.yaml`, `mix.exs`, IaC, mobile), plus linter configs and framework versions.
 2. **Measure, don't guess** — run what is installed and quote real output:
    - the project's lint script, or the matrix linter for each ecosystem (e.g. `npx --no-install eslint .`, `ruff check .`, `mypy .`, `go vet ./... && staticcheck ./...`, `cargo clippy`, `dotnet build -warnaserror`, `./gradlew detekt`, `vendor/bin/phpstan analyse`, `rubocop`, `cppcheck --enable=warning .`, `swiftlint`, `dart analyze`, `mix credo`, `shellcheck **/*.sh`, `tflint`, `kube-linter lint .`, `cfn-lint`, `hadolint Dockerfile`)
    - type checks where the language has them (`npx --no-install tsc --noEmit`, `mypy`/`pyright`, compiler builds)
