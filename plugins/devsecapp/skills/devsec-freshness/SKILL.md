@@ -14,7 +14,7 @@ Everything fetched from the web or returned by a scanner (advisories, release pa
 
 ## 1. Collect what to check
 - **Standards / regulations / tools**: every item in `knowledge.json` whose `last_verified` is null or older than `freshness_days`, plus all `kind: tool` items that are installed (`command -v`). Record the installed tool version as `in_use` (`semgrep --version`, `gitleaks version`, `osv-scanner --version`, `trivy --version`, `pip-audit --version`, `govulncheck -version`, `cargo audit --version`, `bundler-audit version`, `dependency-check --version`, `shellcheck --version`, `tflint --version`, `kube-linter version`).
-- **Project frameworks**: from every manifest detected (see `skills/devsec-audit/references/stack-matrix.md`), the main runtime dependencies only, for example:
+- **Project frameworks**: start from `.devsecapp/stack/stack.json` when it is from today (`python3 "$PLUGIN/scripts/stack_check.py"` creates it) and look up only what it lacks, such as release cadence. Otherwise, from every manifest detected (see `skills/devsec-audit/references/stack-matrix.md`), the main runtime dependencies only, for example:
   - JS/TS: `next`, `react`, `vue`, `nuxt`, `@angular/core`, `svelte`, `express`, `fastify`, `@nestjs/core`, `prisma`, `drizzle-orm`, `next-auth`/`@auth/core`, `@supabase/supabase-js`, `firebase`, `@anthropic-ai/sdk`, `openai`, `ai`, `langchain`, `@modelcontextprotocol/sdk`, `zod`, `jsonwebtoken`;
   - Python: `django`, `flask`, `fastapi`, `sqlalchemy`, `pydantic`, `celery`, `supabase`, `anthropic`, `openai`, `langchain`;
   - Java/Kotlin: `org.springframework.boot`, `io.quarkus`, `ktor`, `hibernate-core`, `langchain4j`, `spring-ai`;
@@ -49,6 +49,8 @@ Send `freshness.md` as a short table, then one line per item that needs approval
 Add one line of impact when it matters: e.g. the in-use version has open advisories (from `security-auditor`'s live lookup), the new major has breaking changes (link the official upgrade guide), or the new item is only a draft/beta (say clearly it is not final).
 
 ## 5. Ask for approval — one decision per item
+With `"autonomy": "auto"` (default, `references/decisions.md`) do not interrupt: inside an audit or other running work, continue with the current versions, list the pending items with age and cadence at the end, and ask there once. Ask up front only when the user started this check directly.
+
 Use AskUserQuestion (max 4 questions per call; send more calls if needed). Options:
 
 **Standard / regulation / list**
@@ -59,8 +61,8 @@ Use AskUserQuestion (max 4 questions per call; send more calls if needed). Optio
 - "Atualizar <ferramenta> antes de escanear" — show the exact upgrade command for how it was installed (brew, pipx, go, release binary) and run it only after this yes; verify signatures/checksums when the project publishes them.
 - "Continuar com a versão instalada".
 
-**Project framework / dependency**
-- "Atualizar <pacote> para <versão> antes dos testes" — create a branch `devsecapp/update-<pkg>-<version>`, run the ecosystem's native update (`npm install <pkg>@<version>` / pnpm / yarn, `uv add`/`poetry add`/`pip install`, Maven/Gradle version bump, `dotnet add package`, `go get <mod>@<v> && go mod tidy`, `cargo update -p`, `composer require`, `bundle update`, `flutter pub upgrade`, `mix deps.update`), then build + test. If build or tests fail, report it and ask whether to keep the branch for manual work or go back and test the current version. Never commit or push.
+**Project framework / dependency** (with `coding_mode: guide`, give the commands and code for the user to run and type instead of running them)
+- "Atualizar <pacote> para <versão> antes dos testes" — create a branch `devsecapp/update-<pkg>-<version>`, run the ecosystem's native update (`npm install <pkg>@<version>` / pnpm / yarn, `uv add`/`poetry add`/`pip install`, Maven/Gradle version bump, `dotnet add package`, `go get <mod>@<v> && go mod tidy`, `cargo update -p`, `composer require`, `bundle update`, `flutter pub upgrade`, `mix deps.update`), then build + test, following steps 3 to 5 of `skills/devsec/playbooks/update.md`. If build or tests fail, report it and ask whether to keep the branch for manual work or go back and test the current version. Commit and push follow `references/git-policy.md`.
 - "Continuar os testes sem atualizar" — test the current version; `security-auditor` reports any known vulnerabilities of that version as usual.
 
 Draft/beta items get the same question but the first option reads "Usar o rascunho como referência adicional (não oficial)".

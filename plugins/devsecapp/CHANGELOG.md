@@ -1,5 +1,55 @@
 # Changelog
 
+## 0.5.0 — 2026-12-24
+### Um comando para todo o ciclo
+- Nova skill `/devsec`: entende o pedido em linguagem comum e aciona o roteiro, a skill ou o agente certo. Sem pedido, analisa o projeto e sugere o próximo passo.
+- 18 roteiros carregados sob demanda: map, update, plan, system, build, debug, architecture, debt, simplify, prototype, design, release, incident, docs, status, context, handoff e teach.
+- `coding_mode` em `.devsecapp/config.json`: `guide` (o usuário digita) ou `write` (o assistente edita). Vale também para o `/devsec-fix`.
+- Política de Git (`references/git-policy.md`): na branch principal, cria uma branch de trabalho antes de mudar arquivos; nela, commit, push e PR automáticos; merge, force push e tags sempre com confirmação. `"git": "ask"` pergunta sempre.
+### Stack, versões e CVEs
+- `scripts/stack_check.py`: inventário por lockfiles (npm, yarn, pnpm, pip, Poetry, uv, Cargo, Go, Composer, Bundler, pub, NuGet, Hex e Maven), linguagens e imagens de container, com consulta ao vivo a OSV.dev, CISA KEV, EPSS, deps.dev e endoflife.date.
+- Calcula a menor versão sem falha conhecida e a consulta de novo antes de sugerir. O que não pôde ser verificado aparece como aviso, nunca como seguro.
+- Roteiro `update`: confere se o projeto usa a parte afetada, propõe o plano, corrige um item por vez segundo a documentação oficial e prova o resultado.
+- `security-auditor`, `/devsec-audit` e `/devsec-freshness` reaproveitam o mesmo resultado.
+### Mapa do projeto
+- `scripts/project_map.py`: índice local de símbolos, rotas, tabelas, títulos e nomes de variáveis, grafo de dependências, notas por arquivo e dicionário de termos. Comandos `build`, `find`, `show`, `deps`, `impact`, `note`, `term` e `todo`.
+- Atualização incremental: só relê o que mudou. Fica em `.devsecapp/map/`, fora do Git, sem valores de variáveis.
+- Hook de início de sessão que lembra de consultar o mapa, só em projetos já mapeados.
+- `/devsec-audit`, `code-analyzer` e `code-reviewer` usam o mapa para chegar aos arquivos certos.
+### Agentes
+- Trabalho em equipe por padrão (`references/team.md`): mínimo de dois agentes por mudança ou análise, quantidade conforme o tamanho, um dono por arquivo e verificação por quem não executou.
+- `coordinator` (Opus): divide, revisa cada entrega, decide e consolida. Decisões importantes são confrontadas por um agente superior, com consenso baseado em evidências (`references/decisions.md`).
+- Autonomia na branch de trabalho: sem perguntas no meio do caminho; o que é reservado ao usuário vem reunido no final. `"autonomy": "ask"` volta a pedir aprovação por etapa.
+- Novos: `scout` (Haiku, coleta), `builder` (Sonnet, implementação) e `architect` (Fable, decisões difíceis).
+- Segurança e validação seguem no Opus, com esforço alto. O Fable não recebe trabalho de segurança.
+- `"fable": "off"` e `"max_agents"` em `.devsecapp/config.json`.
+- `code-reviewer`: revisão em dois eixos, qualidade e especificação, com as regras `spec-missing`, `spec-mismatch` e `spec-extra`, e lista de sinais de manutenção difícil.
+- `code-analyzer`: avaliação de profundidade dos módulos e teste da remoção.
+- `system-tester`: critérios de teste que vale manter e cobertura por tipo de componente.
+### Projetos de terceiros
+- `scripts/safe_files.py`: os scripts não seguem links dentro do projeto, não gravam fora dele, não travam em arquivos especiais e recusam configuração do Git que desloca a pasta de trabalho.
+- `.npmrc` e `.yarnrc` valem só para a própria pasta, e o relatório mostra o nome dos pacotes que a configuração ocultou.
+- Notas do mapa que vieram no repositório aparecem como não confirmadas.
+- `security-auditor` e `/devsec-audit`: em código de terceiros, só leitura, sem testes nem ferramentas do projeto.
+### Auditoria mais funda
+- `references/web-app-checks.md`: comparação entre rotas parecidas, isolamento entre clientes, CSRF, webhook, sessão e cargo revogados, campos indevidos, ações simultâneas, erro que libera acesso, CI, IA e servidores MCP.
+- Seis itens obrigatórios novos no bloco de lacunas, que passa a ter treze.
+- Cobertura: o relatório mostra os arquivos sensíveis que nenhum agente leu.
+- Fraquezas que não se exploram sozinhas aparecem à parte, fora da nota, e uma etapa tenta combiná-las. Busca de variações depois da validação, também a partir de correções antigas.
+### Código enxuto
+- `build`, `builder`, `simplify`, `debug` e `code-reviewer`: usar primeiro o que já existe, corrigir na origem e nunca cortar validação, segurança, acessibilidade ou o que foi pedido.
+- Atalho consciente marcado com `shortcut:` e recolhido pelo roteiro `debt`.
+### Mapa
+- Notas gravadas por vários agentes ao mesmo tempo não se perdem mais.
+- A busca usa o comentário de abertura dos arquivos, e o comando `eval` mede se ela acha o que deveria.
+### Hooks e pre-commit
+- Novo `risk-guard.py`: 16 regras de código de risco, local, sem rede e sem modelo.
+- O pre-commit do `/devsec-ci` passa a avisar sobre código de risco, inclusive o digitado à mão (`DEVSECAPP_RISK_STRICT=1` bloqueia).
+- `.lsp.json`: diagnóstico de TypeScript/JavaScript quando `typescript-language-server` está instalado.
+### Repositório
+- Créditos em `THIRD_PARTY_NOTICES.md`.
+- Removida a pasta `_to_delete`.
+
 ## 0.4.0 — 2026-11-29
 ### Multi-linguagem
 - Nova matriz `skills/devsec-audit/references/stack-matrix.md`: manifesto/lockfile, SCA nativo + osv-scanner, packs do semgrep e linguagem do CodeQL, sinks perigosos, frameworks de teste, lint/tipos, rate limiter, validador de schema, logger, prefixos de env públicos e registry por ecossistema (JS/TS, Python, Java/Kotlin, C#/.NET, Go, Rust, PHP, Ruby, C/C++, Swift, Dart/Flutter, Elixir, Shell, Terraform, Dockerfile, Kubernetes, CloudFormation, Android, iOS), BaaS e SDKs de LLM por linguagem.

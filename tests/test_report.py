@@ -263,6 +263,96 @@ class Gaps(unittest.TestCase):
         self.assertTrue(R.compute_score([], agents_run=["security-auditor"])["dimensions"]["gaps"]["ran"])
 
 
+class Coverage(unittest.TestCase):
+    def report(self, d, coverage):
+        jdump([], os.path.join(d, "f.json"))
+        jdump(coverage, os.path.join(d, "c.json"))
+        return run("report", "--findings", "f.json", "--coverage", "c.json", cwd=d).stdout
+
+    def test_sensitive_files_nobody_read_are_listed(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, ".devsecapp", "map"))
+            jdump({"files": {"src/login.ts": {"symbols": [["x", "function", 1, 2]]}, "src/ok.ts": {"routes": [["GET", "/", 1]]},
+                             "src/cor.ts": {"symbols": [["c", "const", 1, 1]]}}}, os.path.join(d, ".devsecapp", "map", "index.json"))
+            out = self.report(d, [{"read": ["./src/ok.ts"], "skipped": [{"area": "legado", "reason": "prazo"}]}, "lixo", {"read": None}])
+            self.assertIn("1 de 3", out)
+            self.assertIn("- `src/login.ts`", out)
+            self.assertNotIn("- `src/cor.ts`", out)
+            self.assertIn("legado: prazo", out)
+
+    def test_silence_is_never_shown_as_safe(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertIn("Nenhum agente informou", self.report(d, []))
+
+
+class Weakness(unittest.TestCase):
+    def test_stays_out_of_grade_and_sarif_and_shows_apart(self):
+        f = R.merge_findings([finding(id="SEC-1", severity="critical")],
+                             [{"id": "SEC-1", "confidence": 95, "verdict": "weakness", "needs": "um id", "gives": "um endereço"}])
+        self.assertEqual(R.compute_score(f)["overall"]["grade"], "A")
+        self.assertEqual(R.to_sarif(f)["runs"][0]["results"], [])
+        with tempfile.TemporaryDirectory() as d:
+            jdump(f, os.path.join(d, "f.json"))
+            out = run("report", "--findings", "f.json", cwd=d).stdout
+            self.assertIn("Precisa de: um id. Entrega: um endereço", out)
+
+    def test_chain_is_not_merged_into_its_link(self):
+        f = R.merge_findings([finding(id="SEC-1"), finding(id="CHAIN-1", title="Conta tomada em dois passos", sources=["SEC-1", "SEC-2"])])
+        self.assertEqual(len(f), 2)
+
+
+class Malformed(unittest.TestCase):
+    def test_bad_blocks_do_not_lose_the_good_ones(self):
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "a.md"), "w") as fh:
+                fh.write("```devsecapp-coverage\nnull\n```\n```devsecapp-gaps\n5\n```\n```devsecapp-findings\n[3, " + json.dumps(finding()) + "]\n```\n")
+            run("extract", "a.md", "--out", "raw.json", cwd=d)
+            with open(os.path.join(d, "raw.json")) as fh:
+                self.assertEqual(len(json.load(fh)), 1)
+
+    def test_odd_validation_values(self):
+        for score in (None, "alta", "90%", [1]):
+            out = R.merge_findings([finding(id="A", refs=None, rule=5)], [{"id": "A", "confidence": score, "verdict": "Weakness", "severity": ["x"]}])
+            self.assertEqual(out[0]["verdict"], "weakness" if score == "90%" else "unvalidated")
+
+    def test_broken_map_and_path_forms(self):
+        for files in ([], None, {"a.ts": None}):
+            with tempfile.TemporaryDirectory() as d:
+                os.makedirs(os.path.join(d, ".devsecapp", "map"))
+                jdump({"files": files}, os.path.join(d, ".devsecapp", "map", "index.json"))
+                with open(os.path.join(d, ".devsecapp", "map", "index.json")) as fh:
+                    json.load(fh)
+                self.assertIn("Sem o mapa", "\n".join(R.render_coverage([{"read": ["a.ts"]}], d)))
+        with tempfile.TemporaryDirectory() as d:
+            d = os.path.realpath(d)
+            os.makedirs(os.path.join(d, ".devsecapp", "map"))
+            jdump({"files": {n: {"symbols": [1]} for n in ("auth/a.ts", "auth/b.ts", "auth/c.ts")}}, os.path.join(d, ".devsecapp", "map", "index.json"))
+            out = "\n".join(R.render_coverage([{"read": ["`auth/a.ts`", os.path.join(d, "auth/b.ts"), "auth/c.ts:1-80"]}], d))
+            self.assertIn("2 de 3", out)
+            self.assertIn("- `auth/c.ts`", out)
+
+    def test_weakness_later_confirmed_is_new_and_never_fixed(self):
+        with tempfile.TemporaryDirectory() as d:
+            for verdict, new in (("weakness", 0), ("confirmed", 1)):
+                jdump(R.merge_findings([finding(id="A")], [{"id": "A", "confidence": 95, "verdict": verdict}]), os.path.join(d, "f.json"))
+                run("baseline", "--findings", "f.json", "--dir", "m", "--update", "--summary-out", "s.json", cwd=d)
+                with open(os.path.join(d, "s.json")) as fh:
+                    s = json.load(fh)
+                self.assertEqual((s["new"], s["fixed"]), (new, []))
+
+
+class SameId(unittest.TestCase):
+    def test_verdicts_are_not_swapped_between_agents(self):
+        raw = [finding(id="GAP-001", title="CSRF"), finding(id="GAP-001", title="Prompt", file="b.ts", line=90)]
+        prints = {f["title"]: f["fingerprint"] for f in R.merge_findings(raw)}
+        out = {f["title"]: f for f in R.merge_findings(raw, [
+            {"id": "GAP-001", "fingerprint": prints["CSRF"], "confidence": 95, "verdict": "confirmed"},
+            {"id": "GAP-001", "fingerprint": prints["Prompt"], "confidence": 5, "verdict": "refuted"}])}
+        self.assertEqual((out["CSRF"]["verdict"], out["Prompt"]["verdict"]), ("confirmed", "refuted"))
+        blind = R.merge_findings(raw, [{"id": "GAP-001", "confidence": 5, "verdict": "refuted"}])
+        self.assertEqual({f["verdict"] for f in blind}, {"unvalidated"})
+
+
 class Releases(unittest.TestCase):
     def item(self, eco, data, pkg="pkg", in_use=None):
         with tempfile.TemporaryDirectory() as d:

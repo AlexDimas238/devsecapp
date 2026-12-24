@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "plugin_version": "0.4.0",
+  "plugin_version": "0.5.0",
   "freshness_days": 30,
   "notes": "Versions of every standard, list and tool the DevSecApp agents cite. 'in_use' is what the agent prompts were written against. 'releases' is the known history (newest first) used to compute age and update cadence. 'last_verified' null means it must be checked on the next run. This file is never changed automatically: newer versions found at run time are shown to the user for approval and recorded per project in .devsecapp/knowledge-overrides.json.",
   "items": [
