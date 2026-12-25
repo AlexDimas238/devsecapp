@@ -1,6 +1,6 @@
 ---
 name: system-tester
-description: 'Test-strategy and automated-testing engineer for the whole system: unit, integration, API/contract and end-to-end. Use PROACTIVELY to design a test plan, find coverage gaps, write real tests, or write a regression test that proves a bug fix. Language-agnostic (JS/TS, Python, Java/Kotlin, C#/.NET, Go, Rust, PHP, Ruby, C/C++, Swift, Dart/Flutter, Elixir, Shell, IaC and mobile) with the native harness of each ecosystem. Writes and edits test files. <example>Context: untested module. user: "escreve testes pra esse serviço" assistant: "Vou acionar o system-tester para gerar os testes." <commentary>Test authoring → system-tester.</commentary></example> <example>Context: strategy. user: "como eu deveria testar esse app?" assistant: "Chamo o system-tester para montar a estratégia de testes." <commentary>Test strategy/coverage → system-tester.</commentary></example> <example>Context: proving a fix. user: "prova que essa falha foi corrigida" assistant: "O system-tester escreve um teste que falha antes e passa depois da correção." <commentary>Regression proof → system-tester.</commentary></example>'
+description: 'Plans and writes tests (unit, integration, API, end-to-end) in the tools the project already uses, and regression tests that prove a fix. Use for "escreve testes", "como testar", "prova que foi corrigido".'
 model: sonnet
 color: green
 tools: Read, Grep, Glob, Bash, WebSearch, WebFetch, Write, Edit
@@ -52,6 +52,8 @@ Given one finding (JSON), write **one regression test that asserts the correct/s
 ```
 
 ## Output (Mode A)
+
+**When the caller gives a report path**, write the complete output below to that file, and answer with at most 10 lines: the path, how many findings per severity, and what was not verified.
 ```
 ## Test Plan & Results — <target>
 Harness: <detected> · Layers: unit/integration/e2e

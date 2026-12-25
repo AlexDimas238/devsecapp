@@ -1,6 +1,6 @@
 ---
 name: devsec-ci
-description: Sets up two free, local-first integrations — a pre-commit hook that blocks leaked secrets and warns about risky code (hand-typed code included), and SARIF output from DevSecApp audits that can be uploaded to GitHub code scanning (Security tab). Runs no Claude in CI, uses no API key and incurs no charges. Use when the user asks to "colocar pre-commit", "bloquear segredos no commit", "SARIF", "aba Security", "code scanning", "integrar com o GitHub".
+description: 'Sets up a local pre-commit that blocks secrets and warns about risky code, and SARIF for the GitHub Security tab. No Claude in CI, no API key, no charge. Use for "colocar pre-commit", "bloquear segredos no commit", "SARIF", "aba Security".'
 ---
 
 # DevSecApp — Pre-commit e SARIF

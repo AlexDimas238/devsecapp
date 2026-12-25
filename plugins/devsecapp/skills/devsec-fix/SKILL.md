@@ -1,6 +1,6 @@
 ---
 name: devsec-fix
-description: Fixes DevSecApp findings with proof — for each finding it writes a regression test that fails before the fix (red), applies the minimal fix, and shows the same test passing plus the full suite still green, then re-runs the scanner that found it. Use when the user asks to "corrigir os achados", "aplica a correção", "prova que foi corrigido", "fix the findings", "/devsec-fix SEC-001", or right after /devsec-audit with --fix.
+description: 'Fixes findings with proof: a test that fails before, the smallest fix, the same test passing and the suite green. Use for "corrigir os achados", "prova que foi corrigido", /devsec-fix SEC-001, or /devsec-audit --fix.'
 ---
 
 # DevSecApp — Prove-and-fix

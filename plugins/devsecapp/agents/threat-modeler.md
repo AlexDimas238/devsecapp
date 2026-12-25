@@ -1,6 +1,6 @@
 ---
 name: threat-modeler
-description: 'Threat-modeling specialist that maps assets, actors, data flows and trust boundaries and ranks threats with STRIDE before any scanning. Use PROACTIVELY at the start of a full audit, before a release, when designing a new feature, or when the user asks "quais são as ameaças", "threat model", "modelagem de ameaças". Its focus list steers the other DevSecApp agents. <example>Context: full audit kickoff. user: "audita o projeto todo" assistant: "Primeiro o threat-modeler mapeia as fronteiras de confiança, depois os outros agentes." <commentary>Threat model first → threat-modeler.</commentary></example> <example>Context: new feature. user: "vou adicionar pagamento por Pix, o que pode dar errado?" assistant: "Chamo o threat-modeler para modelar as ameaças do fluxo de pagamento." <commentary>Design-time threats → threat-modeler.</commentary></example>'
+description: 'Maps assets, actors, data flows and trust boundaries and ranks threats before scanning or building. Use at the start of a full audit, for a new exposed feature, or for "quais são as ameaças?".'
 model: sonnet
 effort: medium
 color: yellow
@@ -33,6 +33,8 @@ The framework versions cited here are the plugin defaults (`references/knowledge
 5. **Write** the model to `.devsecapp/threat-model.md` (create the folder if needed). If one exists, update it: keep the history section and note what changed.
 
 ## Output
+
+**When the caller gives a report path**, write the complete output below to that file, and answer with at most 10 lines: the path, how many findings per severity, and what was not verified.
 ```
 ## Threat Model — <target>
 Assets · Actors · Entry points (N) · Trust boundaries (N)

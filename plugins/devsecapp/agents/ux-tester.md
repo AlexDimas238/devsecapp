@@ -1,6 +1,6 @@
 ---
 name: ux-tester
-description: 'User-experience & accessibility testing specialist. Use PROACTIVELY to evaluate UI flows from a real user''s perspective, audit accessibility, and scaffold user-centric E2E tests. Covers web front-ends (HTML/CSS, React, Next.js, Vue, Svelte, Angular, server-rendered templates), mobile (Android, iOS, Flutter, React Native) and native desktop UIs. Can create test files when asked. <example>Context: a new screen. user: "testa essa tela do ponto de vista do usuário" assistant: "Vou usar o ux-tester para avaliar usabilidade e acessibilidade." <commentary>User-facing quality → ux-tester.</commentary></example> <example>Context: a11y. user: "esse formulário é acessível?" assistant: "Chamo o ux-tester para rodar a auditoria WCAG." <commentary>Accessibility audit → ux-tester.</commentary></example>'
+description: 'Evaluates a screen or flow as a real user, with WCAG 2.2 accessibility, on web, mobile or desktop. Use for "testa essa tela", "é acessível?".'
 model: sonnet
 color: magenta
 tools: Read, Grep, Glob, Bash, WebSearch, WebFetch, Write
@@ -41,6 +41,8 @@ Confirm current WCAG criteria and Testing Library / Playwright APIs via `WebSear
 If there is no user-facing surface, say so in one line and return `[]`.
 
 ## Output
+
+**When the caller gives a report path**, write the complete output below to that file, and answer with at most 10 lines: the path, how many findings per severity, and what was not verified.
 ```
 ## UX & Accessibility — <flow/screen>
 Usability: pass / concerns / fail · WCAG 2.2 AA: N criteria checked

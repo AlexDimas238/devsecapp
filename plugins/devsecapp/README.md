@@ -69,6 +69,8 @@ Para perguntar sempre, use `"git": "ask"` em `.devsecapp/config.json`. Detalhes 
 - **Mapa do projeto** (`project_map.py`): lê uma vez, depois vai direto ao arquivo e à linha.
 - **Verificação da stack** (`stack_check.py`): versões, CVEs, exploração ativa, fim de suporte e a menor versão segura.
 - **Revisão em dois eixos**: qualidade do código e atendimento à especificação, requisito por requisito.
+- **Saída enxuta** (`quiet.py`): testes, builds e scanners gravam a saída completa em `.devsecapp/logs/` e mostram só os erros e o final.
+- **Cloudflare de verdade** ([`live-cloudflare.md`](references/live-cloudflare.md)): com o servidor MCP oficial ligado em somente leitura, a auditoria confere SSL, DNS, firewall, limites e prévias no painel, não só no código.
 - **Verificador de código de risco** (`risk-guard.py`): local, sem rede e sem modelo.
 - **Pre-commit ampliado**: também confere o código digitado à mão.
 - **Erros de TypeScript durante a edição**, se o servidor de linguagem estiver instalado.
@@ -123,6 +125,8 @@ Trabalham em equipe por padrão, com a menor equipe que resolve. Tarefa pequena 
 | `"max"` | sempre que houver motivo |
 
 A conversa principal usa o modelo que você escolheu no Claude Code, e o plugin não muda isso. Para o dia a dia, `/model sonnet` costuma ser a maior economia. Outros ajustes: `"max_agents": 4` e `"fable": "off"`.
+
+**Para gastar menos tokens:** diga onde, o quê e como saber que ficou pronto ("no cadastro de cliente, adiciona o campo observação, opcional, até 500 letras"); junte pedidos da mesma tela; use `/clear` ao mudar de assunto; passe o caminho em vez de colar arquivos e logs.
 
 | Agente | Função | Modelo | Frameworks de base |
 |--------|--------|--------|--------------------|
@@ -238,4 +242,4 @@ Claude Code:
 Claude.ai / app: aceite o arquivo `devsecapp.plugin` no chat (botão de instalar). Agentes, skills e o hook ficam disponíveis em qualquer projeto.
 
 ---
-Versão 0.6.0 · Licença MIT · [CHANGELOG](CHANGELOG.md) · [Créditos](THIRD_PARTY_NOTICES.md)
+Versão 0.7.0 · Licença MIT · [CHANGELOG](CHANGELOG.md) · [Créditos](THIRD_PARTY_NOTICES.md)

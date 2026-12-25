@@ -1,6 +1,6 @@
 ---
 name: devsec-audit
-description: Runs a full DevSecApp audit — threat model first, then eight specialist agents in parallel for any language or stack (security, AI/LLM security, LGPD privacy, code review, code health, testing, UX/accessibility), mandatory gap checks (Supabase/Firebase RLS, public storage, rate limit/DoS, prompt injection, unvalidated LLM output, slopsquatting), a blind validator that scores every finding 0–100 to cut false positives, project memory with baseline and grade history, and a single prioritized report plus SARIF for GitHub. Use when the user asks to "rodar tudo", "auditar o projeto", "auditoria completa", "revisão completa", "full audit", "check everything", or wants more than one DevSecApp agent at once. For a single dimension, delegate to that one agent instead.
+description: 'Audits a project in any language: threat model, specialists in security, AI, LGPD, review, code health, tests and accessibility, thirteen mandatory checks, blind validation, grade history and one report with SARIF. Use for "auditar o projeto", "auditoria completa", "rodar tudo". For a single dimension, use that one agent.'
 ---
 
 # DevSecApp — Full Audit
@@ -67,7 +67,7 @@ Respect `config.json` `skip_agents` and `--quick`. Skip an agent only with evide
 
 **Before starting a full audit**, say in one line how many agents will run and on which models, and that `--diff --quick` is the economical choice for the daily routine. Do not wait for an answer: the user asked for the audit.
 
-Save each agent's full reply verbatim to `$RUN/agents/<agent>.md`, or `<agent>-<app>.md` when the same agent runs more than once: a file is never overwritten (also the threat model's reply).
+**The reports do not pass through the conversation.** Give each agent its own path, `$RUN/agents/<agent>.md`, or `<agent>-<app>.md` when the same agent runs more than once, and ask it to write the complete reply there and return at most 10 lines. A file is never overwritten. When they finish, check that every file exists and has its block; if an agent could not write, save its reply yourself. Do not read the reports in full: the commands below extract what matters. This holds for every agent of the audit (also the threat model's reply).
 
 ## Phase 3 — Merge
 ```bash
@@ -80,6 +80,8 @@ If an agent's block is missing or invalid JSON, re-ask that agent once for only 
 
 ## Phase 3b — Gap checks (BaaS, abuse controls & AI)
 Mandatory on every full run (also with `--quick`). Thirteen items that specialist agents tend to miss. Give `security-auditor` items 1–4 and 7–13 and `ai-security-auditor` items 5–6 in their phase-2 prompts ("return a `devsecapp-gaps` block"); here, merge their blocks with `python3 "$PLUGIN/scripts/devsec_report.py" extract "$RUN"/agents/*.md --out /dev/null --gaps-out "$RUN/gaps.json" --coverage-out "$RUN/coverage.json"` (worst status per item wins) and fill any item they did not cover yourself, saving your own `devsecapp-findings` and `devsecapp-gaps` blocks in `$RUN/agents/orchestrator-gaps.md` and running the commands of phase 3 and this one again. Every item ends with a status and, for anything other than ✅/N/A, **evidence** (`file:line`, or the exact query and its result) and a **concrete fix** (diff, SQL or config). Findings that come out of these checks also go into the normal `devsecapp-findings` with id prefix `GAP-` (schema in `references/finding-schema.md`).
+
+If the project runs behind Cloudflare, read `$PLUGIN/references/live-cloudflare.md`: it tells how to confirm limits, firewall and exposure in the real configuration, read-only, and what to say when that is not possible.
 
 1. **RLS missing (CWE-862)** — list every table in exposed schemas (`public`, `storage`, and any in `supabase/config.toml` `[api].schemas`) from `migrations/`, `supabase/migrations/`, `schema.sql`, Prisma/Alembic/Flyway/EF migrations. Each needs `ALTER TABLE … ENABLE ROW LEVEL SECURITY`. If the user authorized **read-only** access to the database, also run `select schemaname, tablename, rowsecurity from pg_tables where schemaname in ('public','storage');` and the `pg_policies` query from the matrix: `rowsecurity = false` on an exposed table is 🔴 critical. A table with RLS on and **no policies** means "deny all" — check whether the app "fixed" it by switching to the `service_role` key, and report that.
 2. **Permissive RLS (CWE-284)** — `USING (true)` / `WITH CHECK (true)`; policies `TO anon` (or `public`) on sensitive tables; `INSERT`/`UPDATE` policies without `WITH CHECK`; policies that trust user-editable columns (`role`, `is_admin`, `org_id` the user can update) or `auth.jwt() -> 'user_metadata'` (editable by the user). Expected: `auth.uid() = user_id` or membership in a table only the server writes (or `app_metadata`). `service_role` key in client code or in public env (`NEXT_PUBLIC_*`, `VITE_*`, `EXPO_PUBLIC_*`, `REACT_APP_*`, `NUXT_PUBLIC_*`, `PUBLIC_*`, `--dart-define`, `BuildConfig`, `Info.plist`, any mobile bundle) is 🔴. Same check for Firebase: `firestore.rules` / `storage.rules` / `database.rules.json` with `allow read, write: if true` or auth-only rules on per-user data.
@@ -97,9 +99,9 @@ Status per item: ✅ ok · ⚠️ partial / not verifiable · ❌ missing (gap f
 Item keys: `rls-missing`, `rls-permissive`, `storage-public`, `rate-limit`, `prompt-injection`, `llm-output`, `slopsquatting`, `tenant-scope`, `csrf`, `webhook`, `session-lifecycle`, `mass-assignment`, `ci-trust`. Status values: `ok`, `partial`, `fail`, `na`.
 
 ## Phase 4 — Blind validation (unless `--no-validate`)
-1. From `$RUN/findings.json`, strip the reasoning fields so the validator sees only `id, fingerprint, category, severity, title, file, line, end_line, rule, refs, failure_scenario`.
-2. Split into batches of at most 15 and spawn one `finding-validator` per batch **in parallel**. Critical and high findings of `security` and `ai-security` go in their own batch, on **opus**, most severe first; what does not fit in that one batch and all the rest go on the default model. With `"budget": "economy"`, all on the default model. Do not include any agent's report text in these prompts.
-3. Save replies to `$RUN/agents/validator-<n>.md`, then:
+1. Prepare the batches: `python3 "$PLUGIN/scripts/devsec_report.py" batches --findings "$RUN/findings.json" --out-dir "$RUN/batches"` (add `--economy` with `"budget": "economy"`). It removes the reasoning fields, so the validator stays blind, and prints each file with the model to use: critical and high security findings, most severe first, in a single batch on **opus**, and the rest on the default model.
+2. Spawn one `finding-validator` per file **in parallel**, giving only the path of its batch and of its answer, `$RUN/agents/validator-<n>.md`. It must not read the other files of `$RUN`.
+3. Then:
 ```bash
 python3 "$PLUGIN/scripts/devsec_report.py" extract "$RUN"/agents/validator-*.md --out /dev/null --validation-out "$RUN/validation.json"
 python3 "$PLUGIN/scripts/devsec_report.py" merge --findings "$RUN/raw.json" --validation "$RUN/validation.json" --threshold <T> --out "$RUN/findings.json"
@@ -111,7 +113,7 @@ Findings ≥ threshold go to the main report; 50–(T−1) go to "precisa de rev
 ## Phase 4b — Variants and chains (skip with `--quick` or `--no-validate`)
 1. **Variants**: one `security-auditor` (sonnet) receives the causes of up to 10 findings confirmed as medium or higher, one sentence each and without file names, and searches the rest of the code for them. Give it also the past security fixes (`git log -i -E --grep='secur|vuln|cve|xss|inje|permiss|seguran' --oneline -30`), to look for places where the same correction is missing. Ids `VAR-NNN`; save as `$RUN/agents/variants.md`.
 2. **Chains**: if there are weaknesses, another `security-auditor` (sonnet) receives them with the confirmed findings and tests whether what one delivers is what another lacks, for the same attacker and object, opening the code of each step. Finding none is a normal result. Ids `CHAIN-NNN`, with `sources` and the file and line of the step that is easiest to break; save as `$RUN/agents/chains.md`.
-3. Rerun `extract` and `merge` of phase 3 and add `--coverage-out "$RUN/coverage.json"` to `extract` (not `--gaps-out`, which would undo items you filled). Validate only the new findings, saving as `$RUN/agents/validator-extra.md`; for a chain, send also the `sources` and the file and line of each link. Then run the two commands of phase 4 step 3 again.
+3. If there is something new, run again `extract` over `$RUN/agents/*.md` with `--out "$RUN/raw.json" --coverage-out "$RUN/coverage.json"` (not `--gaps-out`, which would undo items you filled), then the `merge` with `--validation` of phase 4. Prepare batches of what has no verdict yet with `batches --pending --out-dir "$RUN/batches-2"`, validate them into `$RUN/agents/validator-extra-<n>.md`, and run the two commands of phase 4 step 3 once more.
 
 ## Phase 5 — Baseline, grade, SARIF, report
 ```bash
@@ -127,7 +129,7 @@ Then prepend to `report.md` the **versions in effect** (with any version the use
 Grading rules (implemented in the script): each dimension starts at 100 and loses 25/10/4/1 per open critical/high/medium/low finding at or above the threshold; A ≥ 90, B ≥ 75, C ≥ 60, D ≥ 40, E below. The overall grade is capped by the weakest security dimension, by D when any critical is open and by C when any high is open.
 
 ## Phase 6 — Deliver
-In chat, keep it tight:
+The `report` command prints a summary ready for the chat: use it instead of opening the report. Keep it tight:
 - `Nota geral: <grade> (antes: <previous>)` · new / known / fixed counts;
 - the top findings table (≤ 10 rows);
 - where the full report, SARIF and threat model were saved;

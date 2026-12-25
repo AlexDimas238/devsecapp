@@ -46,6 +46,15 @@ class Structure(unittest.TestCase):
                   if re.search(r"^model: (opus|fable|inherit)$|\A(?!.*^model:)", read(PLUGIN, "agents", f), re.M | re.S)]
         self.assertEqual(costly, ["architect"])
 
+    def test_what_every_conversation_pays_stays_small(self):
+        """About four characters per token. Raise a limit only with a reason written in the changelog."""
+        heads = [read(PLUGIN, "agents", f) for f in os.listdir(os.path.join(PLUGIN, "agents"))]
+        heads += [read(PLUGIN, "skills", s, "SKILL.md") for s in os.listdir(os.path.join(PLUGIN, "skills"))]
+        always = sum(len(re.search(r"^description: (.*)$", h, re.M).group(1)) for h in heads)
+        self.assertLess(always, 7500)
+        simple = len(self.router) + len(read(PLUGIN, "skills", "devsec", "playbooks", "build.md"))
+        self.assertLess(simple, 14500)
+
     def test_every_playbook_has_a_team(self):
         rows = read(PLUGIN, "references", "team.md").split("## 4.")[1]
         for name in self.playbooks:
