@@ -2,7 +2,7 @@
 
 What scanners do not see, because nothing in the line looks wrong: the problem is a missing check. Used by `security-auditor` (all), `ai-security-auditor` (part D), `code-reviewer` (the rows the diff touches) and `system.md`.
 
-**How to report.** A missing header, limit or check is not a finding by itself. Name who does what, to whom, and what they gain that they did not have. If the answer depends on something outside the repository (panel, proxy, real environment), the status is `partial` and the evidence names **the one fact that would settle it and where to see it**.
+**How to report.** A missing header, limit or check is not a finding by itself. Name who does what, to whom, and what they gain that they did not have. If the answer depends on something outside the repository (panel, proxy, real environment), the status is `partial` and the evidence names **the one fact that would settle it and where to see it**. An empty list or answer is not proof of absence: it may be lack of permission. Confirm with something that must exist, or keep `partial`.
 
 ## A. Compare the entry points (do this first)
 1. List every way in: route handlers, server actions, RPC functions, webhooks, cron, queues, import and export, admin. The map's "Rotas" section is the start; confirm with grep.

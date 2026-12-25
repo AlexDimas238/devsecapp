@@ -1,6 +1,6 @@
 {
   "name": "devsecapp",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "One command (/devsec) for the whole development cycle: planning interview, system design, guided or test-first building, debugging, review against the spec, architecture, technical debt, prototypes, screens, repository standards, deploy, incidents, documentation, status, handoff and teaching. Plus DevSecOps for any stack (JS/TS, Python, Java/Kotlin, C#/.NET, Go, Rust, PHP, Ruby, C/C++, Swift, Dart/Flutter, Elixir, Shell, IaC, Android/iOS) via a multi-language stack matrix: threat modeling, defensive security, AI/LLM security, LGPD privacy, code review, code health, testing and UX/accessibility agents; a blind validator that scores findings 0-100; fixes proven by red-to-green regression tests; project memory with baseline and grade history; SARIF output; mandatory gap checks (Supabase/Firebase RLS, public storage, rate limit/DoS, prompt injection, unvalidated LLM output, slopsquatting); local hooks for secrets and risky code, also as pre-commit; optional TypeScript diagnostics; live CVE lookup (OSV, GitHub Advisory, CISA KEV, EPSS); a version-freshness check that shows how old each new standard/tool/framework release is and how often it ships, and asks before adopting it; and a bundled benchmark to measure precision and recall.",
   "author": {
     "name": "Alexandre Dimas"

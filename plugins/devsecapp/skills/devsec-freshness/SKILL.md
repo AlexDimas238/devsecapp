@@ -1,6 +1,6 @@
 ---
 name: devsec-freshness
-description: Checks whether the standards, regulations and scanners DevSecApp relies on (OWASP Top 10, ASVS, CWE Top 25, ATT&CK, NIST SSDF, WCAG, OWASP LLM/Agentic/MCP lists, LGPD/ANPD, semgrep, gitleaks, osv-scanner, trivy) and the audited project's main frameworks in any ecosystem (Next.js, React, Django, Spring, Rails, Laravel, Go, Rust, .NET, Flutter, AI SDKs…) have newer versions. For each one it shows how long ago the new version came out, how often the project releases and whether it is still maintained, then asks the user to approve using/updating it or to continue the tests without it. Never updates anything automatically. Runs at the start of /devsec-audit; also use when the user asks "tem versão nova?", "as normas estão atualizadas?", "verifica atualizações", "check versions".
+description: 'Checks for new versions of the standards, scanners and main frameworks in use, with age and release rhythm, and asks before adopting any. Never updates by itself. Use for "tem versão nova?", "as normas estão atualizadas?". Runs inside /devsec-audit.'
 ---
 
 # DevSecApp — Version freshness check (approval required)

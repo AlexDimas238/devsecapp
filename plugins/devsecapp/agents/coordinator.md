@@ -1,6 +1,6 @@
 ---
 name: coordinator
-description: 'Leads large work from the request to a proven result: splits it, picks agents and models, reviews every delivery against the request and the project definitions, takes the technical decisions, has the important ones challenged by a stronger agent, and returns one consolidated result. Use only when work crosses several areas or has five or more independent parts. Smaller work is led by the main conversation, without this agent. <example>Context: new module on a work branch. user: "faz o módulo de reservas conforme a especificação" assistant: "O coordinator vai dividir, revisar as entregas e fechar as decisões." <commentary>Several parts and decisions → coordinator.</commentary></example> <example>Context: broad correction. user: "corrige tudo que a auditoria apontou" assistant: "O coordinator distribui as correções e confere cada uma." <commentary>Many independent deliveries to check → coordinator.</commentary></example>'
+description: 'Leads only large work: several areas or five or more independent parts. Splits, reviews each delivery, decides and returns one result. Smaller work is led by the main conversation, without this agent.'
 model: sonnet
 effort: medium
 color: orange

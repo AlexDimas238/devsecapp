@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.0 — 2026-12-25
+### Menos tokens na conversa
+- Descrições de agentes e skills: de cerca de 4.200 para 1.300 tokens em toda conversa.
+- Instruções de um pedido simples de código: de cerca de 7.600 para 3.200 tokens (4.100 com as regras de Git, lidas antes do primeiro commit). As regras de equipe e de decisão só entram quando necessárias.
+- `scripts/quiet.py`: roda testes, builds e scanners, grava a saída completa em `.devsecapp/logs/` e mostra só os erros e o final, com senhas ocultas e aviso de corte.
+- Auditoria: cada agente grava o próprio relatório, `batches` prepara os lotes do validador e `report` imprime o resumo do chat. Os relatórios não passam mais pela conversa.
+- Buscas relacionadas são reunidas em um script, e as respostas dos ajudantes têm limite.
+- Testes impedem que esses tamanhos voltem a crescer sem motivo.
+### Segurança
+- `references/live-cloudflare.md`: confere a configuração real da Cloudflare, somente leitura, quando o servidor MCP oficial está ligado.
+- Resposta vazia não é prova: pode ser falta de permissão, e o item fica como não verificado.
+
 ## 0.6.0 — 2026-12-25
 ### Economia de tokens
 - Doze dos treze agentes usam Haiku ou Sonnet por padrão. Antes, cinco nasciam em Opus e um em Fable. O `architect` passa de Fable para Opus.

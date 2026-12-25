@@ -9,6 +9,7 @@ O DevSecApp é software próprio, sob licença MIT. Os roteiros de `skills/devse
 | [cloudflare/security-audit-skill](https://github.com/cloudflare/security-audit-skill) | comparação entre rotas, ciclo de vida da sessão, fraquezas combinadas, cobertura, proteção contra projetos hostis | MIT |
 | [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) | ordem antes de escrever código, correção na origem, marca `shortcut:` | MIT |
 | [YudiG12/second-brain-mcp](https://github.com/YudiG12/second-brain-mcp) | medição da busca do mapa, escrita simultânea sem perda, "Rever quando" nas decisões, itens de servidor MCP | MIT |
+| [cloudflare/mcp](https://github.com/cloudflare/mcp) | ideias, sem cópia de código: volume fora da conversa, leituras reunidas em um script, corte sempre anunciado, lista vazia não é prova | Apache-2.0 |
 | Plugin engineering, da Anthropic (architecture, system-design, incident-response, documentation, standup, tech-debt, testing-strategy, deploy-checklist, debug, code-review) | system, incident, docs, status, debt, release | sem arquivo de licença no pacote consultado |
 
 A licença Apache-2.0 está em https://www.apache.org/licenses/LICENSE-2.0.

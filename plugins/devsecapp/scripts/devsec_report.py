@@ -32,7 +32,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import safe_files  # noqa: E402
 
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 SEVERITIES = ["critical", "high", "medium", "low", "info"]
 SEV_RANK = {s: i for i, s in enumerate(SEVERITIES)}
 PENALTY = {"critical": 25, "high": 10, "medium": 4, "low": 1, "info": 0}
@@ -230,6 +230,34 @@ def merge_findings(raw, validation=None, threshold=80):
             f["severity"] = v["severity"]
     merged.sort(key=lambda x: (SEV_RANK[x["severity"]], -(x.get("confidence") or 0), x["file"], x["line"]))
     return merged
+
+
+BLIND = ("id", "fingerprint", "category", "severity", "title", "file", "line", "end_line", "rule", "refs", "failure_scenario", "sources")
+
+
+def cmd_batches(a):
+    """Files for the validators, without the reasoning of who found it."""
+    everything = _load(a.findings, [])
+    place = {}
+    for f in everything:  # two agents may use the same id: give every place
+        place.setdefault(f.get("id"), []).append(f"{f.get('file')}:{f.get('line')}")
+    todo = [f for f in everything if not a.pending or f.get("verdict") in (None, "unvalidated")]
+    todo.sort(key=lambda f: SEV_RANK.get(f.get("severity"), len(SEV_RANK)))
+    strong = [] if a.economy else [f for f in todo if f.get("category") in ("security", "ai-security") and f.get("severity") in ("critical", "high")][:a.size]
+    rest = [f for f in todo if f not in strong]
+    groups = ([("opus", strong)] if strong else []) + [("sonnet", rest[i:i + a.size]) for i in range(0, len(rest), a.size)]
+    for n, (model, group) in enumerate(groups, 1):
+        out = []
+        for f in group:
+            item = {k: f[k] for k in BLIND if f.get(k) not in (None, "", [])}
+            if f.get("sources"):
+                item["links"] = {str(s): " ou ".join(place.get(s, ["?"])) for s in f["sources"]}
+            out.append(item)
+        path = os.path.join(a.out_dir, f"{n}.json")
+        _dump(out, path)
+        print(f"{path}\t{model}\t{len(out)}")
+    if not groups:
+        print("Nada para validar.")
 
 
 def cmd_merge(a):
@@ -461,6 +489,26 @@ def render_coverage(blocks, root):
 ICON = {"critical": "🔴", "high": "🟠", "medium": "🟡", "low": "⚪", "info": "·"}
 
 
+def brief(a, score, baseline, main, review, refuted):
+    """What goes to the chat, so that nobody has to read the whole report to tell it."""
+    before = f" (antes: {score['previous']['grade']})" if score.get("previous") else ""
+    L = [f"Nota geral: {score['overall']['grade']}{before} · {len(main)} achados, {len(review)} para revisão humana, {refuted} descartados"]
+    if baseline:
+        L.append(f"Novos: {baseline.get('new', 0)} · já conhecidos: {baseline.get('existing', 0)} · corrigidos: {len(baseline.get('fixed', []))}")
+    L += [f"{ICON[f['severity']]} {f.get('id', '')} {f['file']}:{f['line']} — {str(f.get('title', ''))[:110]}" for f in main[:10]]
+    if len(main) > 10:
+        L.append(f"… e mais {len(main) - 10} no relatório")
+    gaps = merge_gaps(_load(a.gaps, []) or [])
+    for status, label in (("fail", "Checagens com falha"), ("partial", "Checagens não verificadas por completo")):
+        names = [g["item"] for g in gaps if g["status"] == status]
+        if names:
+            L.append(f"{label}: {', '.join(names)}")
+    unread = next((x for x in render_coverage(_load(a.coverage, None), a.root) if x.startswith(("Sensíveis", "Nenhum agente"))), None)
+    if unread:
+        L.append(unread.rstrip(":"))
+    return "\n".join(L + [f"Relatório completo: {a.out}"])
+
+
 def cmd_report(a):
     findings = _load(a.findings, [])
     score = _load(a.score, None) or compute_score(findings, a.threshold)
@@ -523,6 +571,7 @@ def cmd_report(a):
         sys.stdout.write(text)
     else:
         _write(a.out, text)
+        print(brief(a, score, baseline, main, review, len(refuted)))
     print(f"report: {len(main)} findings, {len(review)} for review, {len(refuted)} refuted", file=sys.stderr)
 
 
@@ -811,6 +860,10 @@ def main(argv=None):
 
     s = sub.add_parser("merge"); s.add_argument("--findings", required=True); s.add_argument("--validation")
     s.add_argument("--threshold", type=int, default=80); s.add_argument("--out", default="-"); s.set_defaults(fn=cmd_merge)
+
+    s = sub.add_parser("batches"); s.add_argument("--findings", required=True); s.add_argument("--out-dir", required=True)
+    s.add_argument("--size", type=int, default=15); s.add_argument("--pending", action="store_true", help="only findings without a verdict")
+    s.add_argument("--economy", action="store_true", help="no batch on opus"); s.set_defaults(fn=cmd_batches)
 
     s = sub.add_parser("baseline"); s.add_argument("--findings", required=True); s.add_argument("--dir", default=".devsecapp")
     s.add_argument("--update", action="store_true"); s.add_argument("--summary-out", default="-"); s.set_defaults(fn=cmd_baseline)

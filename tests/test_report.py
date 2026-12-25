@@ -341,6 +341,41 @@ class Malformed(unittest.TestCase):
                 self.assertEqual((s["new"], s["fixed"]), (new, []))
 
 
+class Batches(unittest.TestCase):
+    def test_blind_ordered_and_priced(self):
+        with tempfile.TemporaryDirectory() as d:
+            raw = [finding(id=f"L{i}", title=f"baixo {i}", file=f"l{i}.ts", severity="low", category="ux") for i in range(16)]
+            raw += [finding(id="H", title="alto", file="h.ts", severity="high"), finding(id="C", title="crítico", file="c.ts", severity="critical"),
+                    finding(id="CHAIN-1", title="dois passos", file="c.ts", severity="medium", sources=["H", "C"])]
+            jdump(R.merge_findings(raw), os.path.join(d, "f.json"))
+            out = run("batches", "--findings", "f.json", "--out-dir", "b", cwd=d).stdout.split("\n")
+            self.assertEqual([x.split("\t")[1:] for x in out if x], [["opus", "2"], ["sonnet", "15"], ["sonnet", "2"]])
+            with open(os.path.join(d, "b", "1.json"), encoding="utf-8") as fh:
+                first = json.load(fh)
+            self.assertEqual([f["id"] for f in first], ["C", "H"])
+            self.assertFalse({"fix", "evidence", "agents", "verify"} & set(first[0]))
+            with open(os.path.join(d, "b", "2.json"), encoding="utf-8") as fh:
+                self.assertEqual(json.load(fh)[0]["links"], {"H": "h.ts:5", "C": "c.ts:5"})
+            self.assertNotIn("opus", run("batches", "--findings", "f.json", "--out-dir", "e", "--economy", cwd=d).stdout)
+
+    def test_pending_skips_what_already_has_a_verdict(self):
+        with tempfile.TemporaryDirectory() as d:
+            raw = [finding(id="A"), finding(id="B", title="outro", file="b.ts")]
+            jdump(R.merge_findings(raw, [{"id": "A", "confidence": 90, "verdict": "confirmed"}]), os.path.join(d, "f.json"))
+            run("batches", "--findings", "f.json", "--out-dir", "b", "--pending", cwd=d)
+            with open(os.path.join(d, "b", "1.json"), encoding="utf-8") as fh:
+                self.assertEqual([f["id"] for f in json.load(fh)], ["B"])
+
+    def test_report_prints_a_summary_for_the_chat(self):
+        with tempfile.TemporaryDirectory() as d:
+            jdump(R.merge_findings([finding(id="A", title="Falha grave")]), os.path.join(d, "f.json"))
+            out = run("report", "--findings", "f.json", "--out", "r.md", cwd=d).stdout
+            self.assertIn("Nota geral", out)
+            self.assertIn("Falha grave", out)
+            self.assertIn("Nenhum agente informou", out)
+            self.assertLess(len(out), 1500)
+
+
 class SameId(unittest.TestCase):
     def test_verdicts_are_not_swapped_between_agents(self):
         raw = [finding(id="GAP-001", title="CSRF"), finding(id="GAP-001", title="Prompt", file="b.ts", line=90)]

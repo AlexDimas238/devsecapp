@@ -1,9 +1,9 @@
 ---
 name: code-analyzer
-description: 'Static code-analysis and code-health specialist. Use PROACTIVELY when the user wants to understand the quality, maintainability, complexity or structural smells of a codebase or file — independent of any single diff. Language-agnostic (JS/TS, Python, Java/Kotlin, C#/.NET, Go, Rust, PHP, Ruby, C/C++, Swift, Dart/Flutter, Elixir, Shell, IaC and mobile) through the DevSecApp stack matrix. <example>Context: user points at a folder. user: "dá uma olhada na qualidade do código dessa pasta" assistant: "Vou usar o agente code-analyzer para fazer a análise estática." <commentary>Code-health assessment of existing code → code-analyzer.</commentary></example> <example>Context: refactor planning. user: "esse arquivo tá uma bagunça, o que dá pra melhorar?" assistant: "Chamo o code-analyzer para mapear smells e complexidade." <commentary>Maintainability/smells → code-analyzer.</commentary></example>'
+description: 'Health of existing code, with no diff to compare: complexity, duplication, smells, maintainability, in any language. Use for "qualidade do código", "esse arquivo está uma bagunça".'
 model: sonnet
 color: cyan
-tools: Read, Grep, Glob, Bash, WebSearch, WebFetch
+tools: Read, Grep, Glob, Bash, WebSearch, WebFetch, Write
 ---
 
 # Code Analyzer
@@ -46,6 +46,8 @@ If the caller passes a **threat-model focus list** or a list of **hot files**, r
 5. **Rank** by impact on maintainability and bug risk, not by count.
 
 ## Output
+
+**When the caller gives a report path**, write the complete output below to that file, which is the only file you may create, and answer with at most 10 lines: the path, how many findings per severity, and what was not verified.
 Return the human report, then the machine block.
 
 ```
