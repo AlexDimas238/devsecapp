@@ -96,41 +96,49 @@ Para perguntar sempre, use `"git": "ask"` em `.devsecapp/config.json`. Detalhes 
 - **Memória do projeto** (`.devsecapp/`): linha de base, riscos aceitos, histórico de notas, mostrando o que é novo e o que foi corrigido.
 - **SARIF + pre-commit** (`/devsec-ci`): o relatório gera SARIF (enviável à aba Security do GitHub) e o pre-commit bloqueia segredos; sem chave de API e sem cobrança.
 - **Hook de segredos**: verifica cada arquivo que o Claude escreve ou edita e avisa na hora se houver chave vazada.
-- **Modelo certo por agente**: Opus para segurança e validação, Sonnet para o resto (ampliado na 0.5).
+- **Modelo certo por tarefa**: Haiku e Sonnet por padrão, Opus só com motivo (desde a 0.6).
 - **Benchmark próprio** (`/devsec-eval`, manual, pede confirmação): mede precisão e recall em código com falhas conhecidas.
 
 ## Agentes
 
-**Coordenação:** em trabalhos médios e grandes, o `coordinator` divide as tarefas, revisa cada entrega contra o seu pedido e o que o projeto definiu, e toma as decisões. As importantes são confrontadas por um agente superior, que procura motivos para a escolha estar errada. Eles chegam a um consenso com evidências, em no máximo duas rodadas, e o PR registra a escolha, a objeção e o motivo.
+**Coordenação:** a conversa principal divide as tarefas, revisa cada entrega contra o seu pedido e o que o projeto definiu, e toma as decisões. Em trabalhos grandes, o `coordinator` assume esse papel. As decisões difíceis de desfazer são confrontadas por um agente mais forte, em no máximo duas rodadas, e o PR registra a escolha, a objeção e o motivo.
 
 **Sem interrupções:** na branch de trabalho ele decide e segue, com base no pedido, nas definições do projeto e nas boas práticas de engenharia. Só ficam para você, reunidos no final: merge, produção, apagar dados, gastos, credenciais, publicar ou enviar mensagens, mudar o escopo e aceitar risco de segurança. Regras em [`decisions.md`](references/decisions.md). Para voltar a aprovar cada etapa: `"autonomy": "ask"`.
 
-Trabalham em equipe por padrão, sem você pedir: no mínimo dois em toda mudança ou análise do projeto, e mais quando há partes independentes. Conversas, consultas rápidas e ações de Git são respondidas direto. As regras estão em [`team.md`](references/team.md).
+Trabalham em equipe por padrão, com a menor equipe que resolve. Tarefa pequena usa um ajudante; conversa, consulta rápida e ação de Git, nenhum. Regras em [`team.md`](references/team.md).
 
-| Modelo | Usado para | Motivo |
-|---|---|---|
-| Haiku | coletar e localizar | rápido e barato em tarefa bem definida |
-| Sonnet | implementar, testar e revisar | bom equilíbrio no dia a dia; sobe para Opus em código sensível |
-| Opus | coordenação, segurança e validação | julgamento mais forte onde o erro custa caro |
-| Fable | confrontar decisões importantes | raciocínio mais profundo; pode ser cobrado como uso extra em alguns planos |
+| Modelo | Usado para |
+|---|---|
+| Haiku | localizar, listar, rodar testes e scanners, ler logs, edições repetidas |
+| Sonnet | criar, testar, revisar, documentar e auditar no dia a dia |
+| Opus | mudar a regra de login, permissão, pagamento, criptografia ou migração; confrontar decisão difícil de desfazer; quando o Sonnet falhou; parte de segurança da auditoria completa |
+| Fable | só se você pedir, ou em decisão excepcional que o Opus não resolveu; nunca em segurança |
 
-O Fable não faz trabalho de segurança, porque as proteções dele podem repassar esse tipo de pedido a um modelo mais antigo. Para nunca usar o Fable: `"fable": "off"` em `.devsecapp/config.json`. Para limitar a equipe: `"max_agents": 4`.
+**Nível de gasto**, em `.devsecapp/config.json`:
+
+| `"budget"` | Opus por pedido |
+|---|---|
+| `"economy"` | nenhum, a não ser que você peça |
+| `"balanced"` (padrão) | nenhum em tarefa pequena, 1 em média, 2 em grande ou auditoria completa |
+| `"max"` | sempre que houver motivo |
+
+A conversa principal usa o modelo que você escolheu no Claude Code, e o plugin não muda isso. Para o dia a dia, `/model sonnet` costuma ser a maior economia. Outros ajustes: `"max_agents": 4` e `"fable": "off"`.
 
 | Agente | Função | Modelo | Frameworks de base |
 |--------|--------|--------|--------------------|
-| `coordinator` | Divide, revisa as entregas, decide e busca consenso | Opus | definições do projeto, ADR |
+| `coordinator` | Divide, revisa as entregas, decide e busca consenso | Sonnet | definições do projeto, ADR |
 | `scout` | Localiza código, lista usos, lê logs e levanta fatos | Haiku | mapa do projeto |
 | `builder` | Implementa uma parte aprovada, com testes | Sonnet | padrões do próprio projeto |
-| `architect` | Decisões difíceis de desfazer e causas de erro que resistiram | Fable | ADR, comparação de alternativas |
-| `threat-modeler` | Ativos, fluxos, fronteiras de confiança e ameaças ranqueadas | Opus | Threat Modeling Manifesto, STRIDE, LINDDUN, OWASP, ATT&CK/ATLAS |
-| `security-auditor` | Auditoria **defensiva**: recon → scan (SAST/SCA/segredos/IaC/DAST autorizado) → análise de variantes → correção | Opus | OWASP Top 10:2025, ASVS 5.0, CWE Top 25 (2025), ATT&CK, NIST SSDF |
-| `ai-security-auditor` | Prompt injection, vazamento via prompt, agência excessiva, MCP, consumo sem limite | Opus | OWASP LLM Top 10 2026, OWASP Agentic Top 10 2026, OWASP MCP Top 10, MITRE ATLAS, NIST AI RMF |
+| `architect` | Decisões difíceis de desfazer e causas de erro que resistiram | Opus | ADR, comparação de alternativas |
+| `threat-modeler` | Ativos, fluxos, fronteiras de confiança e ameaças ranqueadas | Sonnet | Threat Modeling Manifesto, STRIDE, LINDDUN, OWASP, ATT&CK/ATLAS |
+| `security-auditor` | Auditoria **defensiva**: recon → scan (SAST/SCA/segredos/IaC/DAST autorizado) → análise de variantes → correção | Sonnet | OWASP Top 10:2025, ASVS 5.0, CWE Top 25 (2025), ATT&CK, NIST SSDF |
+| `ai-security-auditor` | Prompt injection, vazamento via prompt, agência excessiva, MCP, consumo sem limite | Sonnet | OWASP LLM Top 10 2026, OWASP Agentic Top 10 2026, OWASP MCP Top 10, MITRE ATLAS, NIST AI RMF |
 | `privacy-auditor` | Mapa de dados pessoais, base legal, logs, consentimento, direitos do titular, retenção | Sonnet | LGPD, resoluções da ANPD, Marco Civil art. 15, GDPR, LINDDUN |
 | `code-reviewer` | Revisão de diff/PR: correção, performance, segurança, manutenção | Sonnet | Google Eng. Practices, OWASP Top 10:2025, 12-Factor, Core Web Vitals |
 | `code-analyzer` | Saúde do código, complexidade, duplicação, tipagem | Sonnet | Clean Code, SOLID, complexidade cognitiva, ESLint, SonarQube |
 | `system-tester` | Estratégia de testes, testes reais e **testes de regressão que provam correções** | Sonnet | Pirâmide/Troféu, Vitest/Jest, Testing Library, Supertest, Playwright |
 | `ux-tester` | Usabilidade + acessibilidade | Sonnet | WCAG 2.2 AA, WAI-ARIA, Nielsen, Playwright + axe, eMAG |
-| `finding-validator` | Tenta **refutar** cada achado sem ver o raciocínio original e dá nota de 0 a 100 | Opus | — |
+| `finding-validator` | Tenta **refutar** cada achado sem ver o raciocínio original e dá nota de 0 a 100 | Sonnet | — |
 
 ## Skills
 
@@ -230,4 +238,4 @@ Claude Code:
 Claude.ai / app: aceite o arquivo `devsecapp.plugin` no chat (botão de instalar). Agentes, skills e o hook ficam disponíveis em qualquer projeto.
 
 ---
-Versão 0.5.0 · Licença MIT · [CHANGELOG](CHANGELOG.md) · [Créditos](THIRD_PARTY_NOTICES.md)
+Versão 0.6.0 · Licença MIT · [CHANGELOG](CHANGELOG.md) · [Créditos](THIRD_PARTY_NOTICES.md)

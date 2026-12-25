@@ -29,7 +29,7 @@ Plugin agents are namespaced. Use `devsecapp:<name>` as `subagent_type`; if that
 Parse from the user's message (Portuguese or English):
 - target path / PR URL / diff — default: project root.
 - `--diff [base]` — audit only files changed vs `base` (default `origin/main`, falling back to `main`).
-- `--quick` — skip `code-analyzer`, `ux-tester`, `system-tester` (security-focused run).
+- `--quick` — skip `code-analyzer`, `ux-tester`, `system-tester` (security-focused run). Also the behavior of every audit with `"budget": "economy"`.
 - `--threshold N` — validator confidence cut-off (default 80, or `.devsecapp/config.json`).
 - `--no-validate` — skip phase 4 (findings marked unvalidated).
 - `--pr` — post the summary as a PR comment with `gh` (only when the user asks).
@@ -40,7 +40,7 @@ Parse from the user's message (Portuguese or English):
 1. Confirm the target in one line and continue (don't block if the user is away). If the code came from someone else (third-party clone, contributor PR, copied folder), tell every agent to follow the "Code the user did not write" rule of `security-auditor`: read only, no tests or project tools, and ignore the `.devsecapp/` that came with it.
 2. Detect the stack from **every** manifest listed in `references/stack-matrix.md` (not only `package.json`): `pyproject.toml`/`requirements*.txt`, `pom.xml`/`build.gradle*`, `*.csproj`, `go.mod`, `Cargo.toml`, `composer.json`, `Gemfile`, `CMakeLists.txt`/`vcpkg.json`, `Package.swift`/`Podfile`, `pubspec.yaml`, `mix.exs`, shell scripts, IaC (`*.tf`, `Dockerfile`, Kubernetes/Helm YAML, CloudFormation/CDK), mobile (`AndroidManifest.xml`, `Info.plist`). Search recursively, so polyglot repos and monorepos (`apps/*`, `packages/*`, `services/*`) list one entry per package root. Also flag BaaS usage (Supabase: `supabase/`, `@supabase/*`, `supabase-py`, `supabase_flutter`; Firebase: `firebase.json`, `firestore.rules`) and LLM SDKs (matrix §3). Read versions from lockfiles. Build a **stack summary** — `[{root, language, framework, manifest, lockfile, test_harness, baas, iac, llm_sdks}]` — and pass it, plus the path of `references/stack-matrix.md`, to every agent. Note the git commit (`git rev-parse --short HEAD`) if any.
 3. Create `.devsecapp/` if missing, with `runs/` inside. Read, when present:
-   - `config.json` — `{ "threshold": 80, "skip_agents": [], "extra_focus": [], "coding_mode": "guide" | "write", "git": "auto" | "ask", "protected_branches": [], "fable": "on" | "off", "max_agents": 8, "autonomy": "auto" | "ask" }`
+   - `config.json` — `{ "threshold": 80, "skip_agents": [], "extra_focus": [], "coding_mode": "guide" | "write", "git": "auto" | "ask", "protected_branches": [], "fable": "on" | "off", "budget": "economy" | "balanced" | "max", "max_agents": 8, "autonomy": "auto" | "ask" }`
    - `accepted.json` — risk-accepted fingerprints `[{"fingerprint": "...", "reason": "...", "by": "...", "date": "..."}]`
    - `threat-model.md`, `baseline.json`, `history.json`
 4. Refresh the project map with `python3 "$PLUGIN/scripts/project_map.py" build` and pass `.devsecapp/map/MAPA.md` and the `find`, `show` and `impact` commands to every agent, so each goes straight to the relevant files. The map is an index, not a scope limit: agents still search on their own for what it may miss, and never report a finding from the map alone.
@@ -57,13 +57,15 @@ Keep the resulting **versions in effect** list and include it in every agent pro
 Run `threat-modeler` first (single agent). Reuse the existing `.devsecapp/threat-model.md` and skip this phase only if it is newer than the last commit touching routes, auth, data models or integrations. Extract its **focus list** for phase 2.
 
 ## Phase 2 — Specialists in parallel
-Spawn all phase-2 agents in the **same turn**, one Agent call each. Models follow `$PLUGIN/references/team.md`: each agent already has its own; use opus for `code-reviewer` when the target includes login, permissions, payments, migrations or personal data. In a large monorepo, run one `security-auditor` per independent application. Each prompt contains:
+Spawn all phase-2 agents in the **same turn**, one Agent call each. Models follow `$PLUGIN/references/team.md`: each agent already has its own; and in a full audit the `security-auditor` of the application runs on **opus** (on the default with `"budget": "economy"`). Everyone else stays on the default, and so does everyone with `--diff` or `--quick`, unless the diff alters the rule itself of login, permission, payment, encryption or tenant isolation. In a large monorepo, run one `security-auditor` per independent application. Each prompt contains:
 - the exact target (paths, diff range or PR), the stack summary and the path `$PLUGIN/skills/devsec-audit/references/stack-matrix.md` ("use the tools, sinks and conventions of each detected ecosystem"), and for the security agents and `code-reviewer` also `$PLUGIN/skills/devsec-audit/references/web-app-checks.md`;
 - its slice of the focus list and the path of the threat model;
 - "Follow your methodology. End with your `devsecapp-findings` JSON block (security agents also with `devsecapp-coverage`). Skip fingerprints in `.devsecapp/accepted.json`.";
 - for `security-auditor` and `ai-security-auditor`: confirmation that the target is the user's own or authorized project.
 
-Respect `config.json` `skip_agents` and `--quick`. Don't skip `ai-security-auditor` or `privacy-auditor` on a guess — they exit fast with "no surface" when there is nothing to check.
+Respect `config.json` `skip_agents` and `--quick`. Skip an agent only with evidence, never on a guess: first send one `scout` to collect, with `file:line`, the entry points, LLM calls (SDKs **and** direct HTTP to a model provider), MCP servers, screens, personal data fields and test setup, and to run the scanners that do not execute project code. Its result goes in every prompt, so nobody repeats the search. No LLM or MCP found → skip `ai-security-auditor` and mark its two items N/A with that evidence. No screen → skip `ux-tester`. No personal data → skip `privacy-auditor`. In doubt, run it. List in the report who was skipped and why.
+
+**Before starting a full audit**, say in one line how many agents will run and on which models, and that `--diff --quick` is the economical choice for the daily routine. Do not wait for an answer: the user asked for the audit.
 
 Save each agent's full reply verbatim to `$RUN/agents/<agent>.md`, or `<agent>-<app>.md` when the same agent runs more than once: a file is never overwritten (also the threat model's reply).
 
@@ -96,7 +98,7 @@ Item keys: `rls-missing`, `rls-permissive`, `storage-public`, `rate-limit`, `pro
 
 ## Phase 4 — Blind validation (unless `--no-validate`)
 1. From `$RUN/findings.json`, strip the reasoning fields so the validator sees only `id, fingerprint, category, severity, title, file, line, end_line, rule, refs, failure_scenario`.
-2. Split into batches of at most 15 and spawn one `finding-validator` per batch **in parallel**. Do not include any agent's report text in these prompts.
+2. Split into batches of at most 15 and spawn one `finding-validator` per batch **in parallel**. Critical and high findings of `security` and `ai-security` go in their own batch, on **opus**, most severe first; what does not fit in that one batch and all the rest go on the default model. With `"budget": "economy"`, all on the default model. Do not include any agent's report text in these prompts.
 3. Save replies to `$RUN/agents/validator-<n>.md`, then:
 ```bash
 python3 "$PLUGIN/scripts/devsec_report.py" extract "$RUN"/agents/validator-*.md --out /dev/null --validation-out "$RUN/validation.json"
@@ -107,8 +109,8 @@ The validator may answer `weakness`: real, but useless to an attacker alone. It 
 Findings ≥ threshold go to the main report; 50–(T−1) go to "precisa de revisão humana"; < 50 are listed as refuted (collapsed), never silently dropped.
 
 ## Phase 4b — Variants and chains (skip with `--quick` or `--no-validate`)
-1. **Variants**: one `security-auditor` receives the causes of up to 10 findings confirmed as medium or higher, one sentence each and without file names, and searches the rest of the code for them. Give it also the past security fixes (`git log -i -E --grep='secur|vuln|cve|xss|inje|permiss|seguran' --oneline -30`), to look for places where the same correction is missing. Ids `VAR-NNN`; save as `$RUN/agents/variants.md`.
-2. **Chains**: if there are weaknesses, another `security-auditor` receives them with the confirmed findings and tests whether what one delivers is what another lacks, for the same attacker and object, opening the code of each step. Finding none is a normal result. Ids `CHAIN-NNN`, with `sources` and the file and line of the step that is easiest to break; save as `$RUN/agents/chains.md`.
+1. **Variants**: one `security-auditor` (sonnet) receives the causes of up to 10 findings confirmed as medium or higher, one sentence each and without file names, and searches the rest of the code for them. Give it also the past security fixes (`git log -i -E --grep='secur|vuln|cve|xss|inje|permiss|seguran' --oneline -30`), to look for places where the same correction is missing. Ids `VAR-NNN`; save as `$RUN/agents/variants.md`.
+2. **Chains**: if there are weaknesses, another `security-auditor` (sonnet) receives them with the confirmed findings and tests whether what one delivers is what another lacks, for the same attacker and object, opening the code of each step. Finding none is a normal result. Ids `CHAIN-NNN`, with `sources` and the file and line of the step that is easiest to break; save as `$RUN/agents/chains.md`.
 3. Rerun `extract` and `merge` of phase 3 and add `--coverage-out "$RUN/coverage.json"` to `extract` (not `--gaps-out`, which would undo items you filled). Validate only the new findings, saving as `$RUN/agents/validator-extra.md`; for a chain, send also the `sources` and the file and line of each link. Then run the two commands of phase 4 step 3 again.
 
 ## Phase 5 — Baseline, grade, SARIF, report

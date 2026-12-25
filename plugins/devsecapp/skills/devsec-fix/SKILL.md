@@ -19,13 +19,13 @@ Turn findings into **verified** fixes. Nothing is reported as fixed unless a tes
 - If `.devsecapp/config.json` has `"coding_mode": "guide"`, do not edit source files: give the exact change and its explanation, wait for the user to type it, then verify it. Tests may still be written by `system-tester` if the user agrees.
 - Keep each fix minimal and scoped to its finding. No drive-by refactors.
 - Regression tests assert the **secure/correct behavior**; they never contain exploit payloads beyond the minimum input needed to exercise the path.
-- Changes to auth flows, database migrations, dependency major upgrades or public API contracts are significant decisions: follow `$PLUGIN/references/decisions.md`, with a challenge by a second agent on opus. Migrations are written and tested on a local database only; running them elsewhere is reserved to the user. With `autonomy: ask`, show the plan and wait.
+- Changes to auth flows, database migrations, dependency major upgrades or public API contracts are significant decisions: follow `$PLUGIN/references/decisions.md`, with a challenge by a second agent. Migrations are written and tested on a local database only; running them elsewhere is reserved to the user. With `autonomy: ask`, show the plan and wait.
 
 ## Team
-Follow `$PLUGIN/references/team.md`. Findings in **different files** can go in parallel: ask `system-tester` for all the failing tests in one wave, then apply the fixes, then verify. Findings that share a file go in sequence. Security fixes use opus. The one who fixes is never the one who verifies.
+Follow `$PLUGIN/references/team.md`. Findings in **different files** can go in parallel: ask `system-tester` for all the failing tests in one wave, then apply the fixes, then verify. Findings that share a file go in sequence. Models: sonnet for the tests and the fixes; opus only when the fix alters the rule itself of login, permission, payment, encryption or tenant isolation; `scout` reruns suites and scanners. The one who fixes is never the one who verifies.
 
 ## Per finding
-1. **Red** — spawn `system-tester` in *Mode B (regression proof)* with the finding JSON. It writes one test named after the id, tags it `// devsecapp: <fingerprint>`, runs it and returns a `devsecapp-proof` block.
+1. **Red** — with one `system-tester` for all the findings of this run, not one per finding, in *Mode B (regression proof)* with the finding JSON. It writes one test named after the id, tags it `// devsecapp: <fingerprint>`, runs it and returns a `devsecapp-proof` block.
    - `red: true` → continue.
    - `red: false` → the bug may not exist or the test misses the path. Ask the tester for one retry targeting the exact `file:line`; if still green, mark the finding `not-reproduced`, suggest adding it to `accepted.json` only if the user agrees, and move on.
    - Harness missing → set up the minimal native harness for that ecosystem (see `skills/devsec-audit/references/stack-matrix.md`: Vitest for Vite/Next or Jest if present, pytest, JUnit 5, xUnit, `go test`, `cargo test`, PHPUnit/Pest, RSpec, ExUnit, `flutter test`, XCTest, bats; pgTAP or a client test against a local `supabase start` for RLS) only after telling the user; otherwise fall back to a scanner-based proof (step 4) and say the proof is weaker.

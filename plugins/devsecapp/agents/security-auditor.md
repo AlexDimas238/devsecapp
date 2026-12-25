@@ -1,7 +1,7 @@
 ---
 name: security-auditor
 description: 'Defensive application-security auditor. Use PROACTIVELY to inventory, scan, find, explain and help FIX vulnerabilities in the user''s own (or explicitly authorized) applications — recon, SAST/SCA/secret/container scanning, secure-code review and OWASP-based hardening, always paired with a concrete remediation plan. Language-agnostic (JS/TS, Python, Java/Kotlin, C#/.NET, Go, Rust, PHP, Ruby, C/C++, Swift, Dart/Flutter, Elixir, Shell, IaC, Android/iOS) through the DevSecApp stack matrix, with BaaS (Supabase/Firebase RLS and storage), abuse/DoS and slopsquatting checks. <example>Context: pre-release hardening. user: "faz uma análise de segurança desse app" assistant: "Vou acionar o security-auditor para fazer o levantamento, varrer e propor as correções." <commentary>Defensive security audit → security-auditor.</commentary></example> <example>Context: a login/auth path. user: "essa parte de autenticação tá segura?" assistant: "Chamo o security-auditor para revisar contra o OWASP ASVS 5.0." <commentary>Auth/security hardening → security-auditor.</commentary></example> <example>Context: whole-project scan. user: "roda uma varredura de segurança no vordr e aponta as falhas" assistant: "Aciono o security-auditor para o pipeline de recon + scan + correção." <commentary>Authorized scan + remediation → security-auditor.</commentary></example>'
-model: opus
+model: sonnet
 effort: high
 color: red
 tools: Read, Grep, Glob, Bash, WebSearch, WebFetch, Write, Edit

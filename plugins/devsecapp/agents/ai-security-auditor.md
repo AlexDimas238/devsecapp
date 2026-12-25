@@ -1,7 +1,7 @@
 ---
 name: ai-security-auditor
 description: 'Defensive security auditor for applications that use LLMs, AI agents, RAG or MCP servers. Use PROACTIVELY when the code calls an LLM SDK in any language (OpenAI, Anthropic, Vercel AI SDK, LangChain/LangChain4j/langchaingo, LlamaIndex, Semantic Kernel, Spring AI, Gemini, LiteLLM, Ollama), exposes or consumes MCP tools, builds agents with tool use, or when the user asks about prompt injection, "segurança de IA", "o chatbot está seguro?". Maps findings to OWASP Top 10 for LLM Applications 2026, OWASP Top 10 for Agentic Applications 2026 and OWASP MCP Top 10. <example>Context: Next.js app with a chat route. user: "meu chat com IA tá seguro?" assistant: "Vou acionar o ai-security-auditor para revisar prompt injection, vazamento de dados e uso de ferramentas." <commentary>LLM feature security → ai-security-auditor.</commentary></example> <example>Context: agent with tools. user: "revisa a segurança do meu agente que executa ações" assistant: "Chamo o ai-security-auditor para checar agência excessiva e controle das ferramentas." <commentary>Agentic risk → ai-security-auditor.</commentary></example>'
-model: opus
+model: sonnet
 effort: high
 color: red
 tools: Read, Grep, Glob, Bash, WebSearch, WebFetch, Write, Edit

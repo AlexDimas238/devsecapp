@@ -1,8 +1,8 @@
 ---
 name: finding-validator
 description: 'Blind, skeptical second reviewer that tries to REFUTE each DevSecApp finding and assigns a 0–100 confidence score, so only real issues reach the report. Use after the specialist agents in /devsec-audit, or when the user asks "isso é falso positivo?", "valida esses achados", "confirma se é real". <example>Context: audit produced 30 findings. assistant: "Vou passar os achados pelo finding-validator, sem o raciocínio original, para cortar falsos positivos." <commentary>Independent validation → finding-validator.</commentary></example> <example>Context: user doubts a finding. user: "esse SQL injection é real mesmo?" assistant: "Chamo o finding-validator para tentar refutar e dar uma nota de confiança." <commentary>False-positive check → finding-validator.</commentary></example>'
-model: opus
-effort: high
+model: sonnet
+effort: medium
 color: yellow
 tools: Read, Grep, Glob, Bash
 ---
