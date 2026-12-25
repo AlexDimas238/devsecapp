@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.0 — 2026-12-25
+### Economia de tokens
+- Doze dos treze agentes usam Haiku ou Sonnet por padrão. Antes, cinco nasciam em Opus e um em Fable. O `architect` passa de Fable para Opus.
+- Opus só com um de quatro motivos escritos em `team.md`, e com limite por tamanho do trabalho.
+- `"budget"` em `.devsecapp/config.json`: `economy`, `balanced` (padrão) ou `max`.
+- Tarefa pequena usa um ajudante, e o `coordinator` só entra em trabalho grande.
+- Coleta, testes e scanners vão para o Haiku, uma única vez, e o resultado é repassado aos demais.
+- Agente de fora do plugin sempre recebe um modelo definido, para não herdar o da conversa.
+- Auditoria: Opus na segurança da auditoria completa e na validação dos achados de segurança críticos e altos. Agentes sem o que analisar são pulados, com a evidência no relatório.
+- O resumo final mostra a equipe por modelo.
+
 ## 0.5.0 — 2026-12-24
 ### Um comando para todo o ciclo
 - Nova skill `/devsec`: entende o pedido em linguagem comum e aciona o roteiro, a skill ou o agente certo. Sem pedido, analisa o projeto e sugere o próximo passo.

@@ -32,7 +32,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import safe_files  # noqa: E402
 
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 SEVERITIES = ["critical", "high", "medium", "low", "info"]
 SEV_RANK = {s: i for i, s in enumerate(SEVERITIES)}
 PENALTY = {"critical": 25, "high": 10, "medium": 4, "low": 1, "info": 0}

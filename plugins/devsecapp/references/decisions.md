@@ -23,12 +23,14 @@ Hard to reverse, affects several parts, or expensive if wrong: it is significant
 ## 3. Challenge and consensus
 1. The coordinator writes the decision in five lines: problem, choice, main reason, best rejected option, what would prove it wrong.
 2. A stronger or independent agent, with a fresh context, receives those lines, the evidence and the project's definitions, and has one job: **find why this is not the best choice for this project**, and offer the better one if it exists. It does not receive the coordinator's confidence or pleas.
-   - architecture, data, large changes: `architect` (fable, or opus when fable is off);
-   - security and personal data: `security-auditor` or `threat-modeler` on opus, never fable;
+   - architecture, data, large changes: `architect` (opus; fable only as `team.md` allows);
+   - security and personal data: `security-auditor` or `threat-modeler`, on opus when the decision alters one of the rules of reason 1 in `team.md`, never fable;
    - whether a claim is true: `finding-validator`.
 3. The coordinator answers each objection with evidence: code, a test, a measurement, official documentation. Accept it, refute it, or adjust the decision. When a small experiment can settle it, run the experiment instead of arguing.
 4. **At most two rounds.** Consensus means that the remaining objections are answered or accepted as known costs, not that both sides are polite. Agreeing without having looked for a flaw is a failed challenge: repeat it with another agent.
 5. No consensus: compare with the order of authority. If still tied, choose the option that is easier to undo; in security, the stricter one. Record the disagreement for the user. If the tie changes scope, cost or something hard to undo, it becomes a reserved point.
+
+With `"budget": "economy"`, the challenge is done by a fresh sonnet agent, unless the user asks for more. One challenge can cover several decisions of the same work.
 
 Do not challenge routine decisions: that spends time and tokens without improving the result.
 

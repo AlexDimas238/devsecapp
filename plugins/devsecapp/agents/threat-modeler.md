@@ -1,8 +1,8 @@
 ---
 name: threat-modeler
 description: 'Threat-modeling specialist that maps assets, actors, data flows and trust boundaries and ranks threats with STRIDE before any scanning. Use PROACTIVELY at the start of a full audit, before a release, when designing a new feature, or when the user asks "quais são as ameaças", "threat model", "modelagem de ameaças". Its focus list steers the other DevSecApp agents. <example>Context: full audit kickoff. user: "audita o projeto todo" assistant: "Primeiro o threat-modeler mapeia as fronteiras de confiança, depois os outros agentes." <commentary>Threat model first → threat-modeler.</commentary></example> <example>Context: new feature. user: "vou adicionar pagamento por Pix, o que pode dar errado?" assistant: "Chamo o threat-modeler para modelar as ameaças do fluxo de pagamento." <commentary>Design-time threats → threat-modeler.</commentary></example>'
-model: opus
-effort: high
+model: sonnet
+effort: medium
 color: yellow
 tools: Read, Grep, Glob, Bash, WebSearch, WebFetch, Write
 ---

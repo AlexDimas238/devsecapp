@@ -11,7 +11,7 @@
       "name": "devsecapp",
       "source": "./plugins/devsecapp",
       "description": "One command (/devsec) for the whole cycle: plan, design, build, debug, review, release, incidents, docs and status, plus threat modeling, defensive security, AI/LLM security, LGPD privacy, code review, testing and accessibility agents; blind validation of findings; fixes proven by red-to-green tests; live CVE lookup; version checks that ask before adopting anything.",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "category": "security",
       "keywords": ["security", "devsecops", "owasp", "lgpd", "llm-security", "code-review", "testing", "sarif"]
     }

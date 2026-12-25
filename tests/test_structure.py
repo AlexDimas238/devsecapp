@@ -40,8 +40,11 @@ class Structure(unittest.TestCase):
         for f in os.listdir(os.path.join(PLUGIN, "agents")):
             agents[f[:-3]] = re.search(r"^model: (\w+)$", read(PLUGIN, "agents", f), re.M).group(1)
         self.assertEqual(team, agents)
-        for name in ("coordinator", "security-auditor", "ai-security-auditor", "threat-modeler", "finding-validator"):
-            self.assertEqual(agents[name], "opus")
+
+    def test_expensive_models_are_never_the_default(self):
+        costly = [f[:-3] for f in os.listdir(os.path.join(PLUGIN, "agents"))
+                  if re.search(r"^model: (opus|fable|inherit)$|\A(?!.*^model:)", read(PLUGIN, "agents", f), re.M | re.S)]
+        self.assertEqual(costly, ["architect"])
 
     def test_every_playbook_has_a_team(self):
         rows = read(PLUGIN, "references", "team.md").split("## 4.")[1]
